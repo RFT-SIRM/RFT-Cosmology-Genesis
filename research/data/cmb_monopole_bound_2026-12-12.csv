@@ -1,0 +1,12 @@
+quantity,value,unit,interpretation
+T0,2.7255,K,PDG 2025 CMB monopole central value
+sigma_T,0.0006,K,one standard deviation
+q_low,0.9991197183631738,dimensionless,lower one-sigma temperature endpoint
+q_high,1.0008808631926076,dimensionless,upper one-sigma temperature endpoint
+I_worst,-2.6666666666666665,dimensionless,"exact H4 value at m=1, theta=pi"
+epsilon_low,-0.00033032369722785226,dimensionless,conditional one-sigma lower endpoint
+epsilon_high,0.0003301056138098196,dimensionless,conditional one-sigma upper endpoint
+epsilon_high_nonnegative,0.0003301056138098196,dimensionless,upper endpoint if epsilon >= 0
+T_eff_at_epsilon_0.01,2.707145420678675,K,physical-blackbody interpretation
+temperature_offset_at_epsilon_0.01,-30.59096553554112,sigma,offset from measured monopole
+eta_b_gamma_ratio_at_q_low,1.0006607201636428,ratio,at fixed baryon number density
