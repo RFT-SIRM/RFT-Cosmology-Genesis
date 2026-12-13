@@ -308,14 +308,14 @@ def main():
         print(
             f"K0={row['K_initial']:.6g} Kf={row['K_final']:.6g} "
             f"beta2={row['occupation_beta_squared']:.6e} "
-            f"adiabaticity4={row['initial_adiabaticity_WKB4']:.3e}",
+            f"adiabaticity2={row['initial_adiabaticity_WKB2']:.3e}",
             flush=True,
         )
 
     mode_rows = [
         {key: row[key] for key in (
-            "K_initial", "K_final", "WKB4_frequency_initial",
-            "initial_adiabaticity_WKB4", "occupation_beta_squared",
+            "K_initial", "K_final", "WKB2_frequency_initial",
+            "initial_adiabaticity_WKB2", "occupation_beta_squared",
             "alpha_squared", "wronskian_initial", "wronskian_final",
             "wronskian_drift", "solver_nfev",
             "dimensionless_energy_subtracted",
