@@ -5,7 +5,7 @@
 
 ## 1. Reduction and mode equation
 
-The five-dimensional action contains a canonical gauge kinetic term -F_MN F^MN/4. For the Einstein-frame metric
+The five-dimensional action contains an independent canonical U(1) gauge field \(\mathcal A_M\) with kinetic term \(-\mathcal F_{MN}\mathcal F^{MN}/4\). This field is distinct from the metric Kaluza–Klein graviphoton appearing in the metric ansatz below, which is set to zero in the background reduction. For the Einstein-frame metric
 \[
 d\hat s^2=\Phi^{-1/3}g_{\mu\nu}dx^\mu dx^\nu+\Phi^{2/3}(dy+A_\mu dx^\mu)^2,
 \]
