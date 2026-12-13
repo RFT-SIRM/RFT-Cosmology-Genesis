@@ -12,7 +12,7 @@ The first PR #16 integration used an incorrect chain rule. For s=k eta and K=k/(
 dN/ds=1/K,\qquad dK/ds=\epsilon_H-1.
 \]
 
-The previous occupation numbers are superseded. The canonical mode is normalized with Wronskian 1. Initial data use a second-order adiabatic WKB frequency; the energy counterterm is fourth adiabatic order.
+The previous occupation numbers are superseded. The canonical mode obeys the conventionally normalized Wronskian i(v* v_s-v v_s*)=1; the stored real diagnostic -Im(v* v_s) is therefore 1/2 (as shown in the CSV). Initial data use a second-order adiabatic WKB frequency; the energy counterterm is fourth adiabatic order.
 
 ## 2. Background pump
 
@@ -36,7 +36,7 @@ The reproduced tracker spans x=5.9961625230 to 103.8331750572 and N=4.2699522282
 
 The full 27-point table is in the mode CSV. K0<=1 is not an adiabatic initial state; those rows expose initial-state sensitivity and are not a prediction. For K0>=1.25, the upper-spectrum fit gives |beta|^2 proportional to K0^-11.9035. The fitted particle UV tail beyond K0=30 is 5.90e-14 in the dimensionless integral.
 
-Tightening tolerances and halving the maximum step changes |beta|^2 by less than 1.6e-8 relative at K0=10 and less than 1.1e-11 at K0=1.25, 1.5 and 3. The Wronskian is conserved to within 2e-12.
+Tightening tolerances and halving the maximum step changes |beta|^2 by less than 1.6e-8 relative at K0=10 and less than 1.1e-11 at K0=1.25, 1.5 and 3. The conventional Wronskian i(v* v_s-v v_s*) is conserved at 1 to within 4e-12; the CSV stores half this value, -Im(v* v_s)=1/2.
 
 ## 4. Produced-particle energy
 
