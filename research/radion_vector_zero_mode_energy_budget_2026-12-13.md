@@ -12,7 +12,7 @@ The first PR #16 integration used an incorrect chain rule. For s=k eta and K=k/(
 dN/ds=1/K,\qquad dK/ds=\epsilon_H-1.
 \]
 
-The previous occupation numbers are superseded. The canonical mode obeys the conventionally normalized Wronskian i(v* v_s-v v_s*)=1; the stored real diagnostic -Im(v* v_s) is therefore 1/2 (as shown in the CSV). Initial data use a second-order adiabatic WKB frequency; the energy counterterm is fourth adiabatic order.
+The previous occupation numbers are superseded. The canonical mode obeys the conventionally normalized Wronskian i(v* v_s-v v_s*)=1; the stored real diagnostic -Im(v* v_s) is therefore 1/2 (as shown in the CSV). Initial data use a fourth-order adiabatic WKB frequency; the energy counterterm is fourth adiabatic order.
 
 ## 2. Background pump
 
@@ -20,7 +20,7 @@ The reproduced tracker spans x=5.9961625230 to 103.8331750572 and N=4.2699522282
 
 ## 3. Corrected spectrum
 
-| K0 | Final K | Initial WKB2 adiabaticity | |beta|^2 |
+| K0 | Final K | Initial WKB4 adiabaticity | |beta|^2 |
 |---:|---:|---:|---:|
 | 0.5 | 35.99055 | 4.3025 | 8.9984e-1 |
 | 0.75 | 53.98583 | 8.1341e-1 | 5.9006e-2 |
