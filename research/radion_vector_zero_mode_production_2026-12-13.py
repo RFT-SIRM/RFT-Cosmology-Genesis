@@ -332,7 +332,7 @@ def main():
     rho_background = 3.0 * M4**2 * Hf**2
     rho_radiation = Om_r_f * rho_background
     prefactor_particle = H0**4 * math.exp(-4.0 * Nf) / math.pi**2
-    prefactor_adiabatic = H0**4 * math.exp(-4.0 * Nf) / (4.0 * math.pi**2)
+    prefactor_adiabatic = H0**4 * math.exp(-4.0 * Nf) / (2.0 * math.pi**2)
 
     budget_rows = []
     particle_results = {}
