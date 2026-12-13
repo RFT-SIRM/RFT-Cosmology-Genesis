@@ -25,7 +25,7 @@ spec.loader.exec_module(frw)
 R = 0.005
 BETA = math.sqrt(2.0 / 3.0)
 M4 = frw.M4
-K_INITIAL = (1.0, 3.0, 10.0, 30.0)
+K_INITIAL = (0.5, 1.0, 2.0, 3.0, 5.0, 10.0, 20.0, 30.0)
 
 
 def reference_window():
