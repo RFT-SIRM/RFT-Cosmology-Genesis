@@ -73,7 +73,7 @@ def entropy_mass_components(bg):
     H2 = np.empty_like(x)
 
     for j, xx in enumerate(x):
-        _, w, wx, _, U_theta_theta = frw.W_data(float(xx), R)
+        w, wx, _, _, U_theta_theta = frw.W_data(float(xx), R)
         V = float(frw.POTENTIAL_SCALE * w)
         V_x = float(frw.POTENTIAL_SCALE * wx)
         V_theta_theta[j] = (
