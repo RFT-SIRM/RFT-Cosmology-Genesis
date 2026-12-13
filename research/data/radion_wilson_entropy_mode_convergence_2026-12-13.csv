@@ -1,0 +1,3 @@
+g4,coarse_phase_transfer,tight_phase_transfer,relative_difference,coarse_nfev,tight_nfev
+1e-7,31.09567875249,31.09567875249,2.319e-14,6407,20501
+1e-6,59.15021031728074,59.15021029066,4.501e-10,7538,20717
