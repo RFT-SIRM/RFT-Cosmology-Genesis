@@ -22,14 +22,15 @@ jobs:
         run: python research/radion_vector_zero_mode_production_2026-12-13.py
       - name: Reproduce covariant Wilson-line entropy stability scan
         run: python research/radion_wilson_entropy_mass_stability_2026-12-13.py
-      - name: Upload reproduced spectra and energy budget
+      - name: Upload reproduced vector and entropy diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: radion-vector-zero-mode-results
+          name: radion-vector-and-wilson-entropy-results
           path: |
             research/data/radion_vector_zero_mode_production_2026-12-13.csv
             research/data/radion_vector_zero_mode_energy_budget_2026-12-13.csv
             research/data/radion_wilson_entropy_mass_summary_2026-12-13.csv
             research/data/radion_wilson_entropy_mode_evolution_2026-12-13.csv
+            research/data/radion_wilson_entropy_mode_convergence_2026-12-13.csv
           if-no-files-found: warn
