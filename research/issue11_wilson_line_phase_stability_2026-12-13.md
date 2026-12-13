@@ -195,6 +195,56 @@ Reproduction:
 - `research/radion_wilson_zero_crossing_basin_audit_2026-12-13.py`
 - `research/data/radion_wilson_zero_crossing_basin_audit_2026-12-13.csv`
 
+
+## Dynamical significance of the phase-dependent contribution
+
+For the selected \(r=0.005\) one-loop radion background, define the
+positive-potential phase-barrier fraction
+
+\[
+F_\theta(x)=
+\frac{\mathcal P(x,0)-\mathcal P(x,\pi)}
+{U_r(x,\pi)}.
+\]
+
+This is the relative phase-dependent charged-sector contribution. It is
+not the graph-theoretic normalized invariant \(I_m(\theta)\); the two
+quantities are not identified.
+
+The fraction starts at approximately \(4.6625\times10^{-2}\). It falls
+below \(10^{-2}\), \(10^{-3}\), and \(10^{-10}\) at approximately
+
+\[
+(N,x)=(0.425,8.00),\quad
+(0.872,10.84),\quad
+(2.335,28.78),
+\]
+
+respectively. By the end of the positive-potential FRW interval,
+\(N=4.26995\), it is approximately \(3.17\times10^{-42}\).
+
+The sampled transverse profile also gives \(m_\theta/H<1\) from the
+initial point for \(g'_4=10^{-12},10^{-10},10^{-8}\). For
+\(g'_4=10^{-7}\) and \(10^{-6}\), the crossing occurs at approximately
+\(N=1.179\) and \(N=1.736\), respectively. At the end of the interval,
+\(m_\theta/H\) lies between approximately \(1.26\times10^{-23}\) and
+\(1.26\times10^{-17}\) over the five tested couplings.
+
+Thus the phase-dependent Wilson-line contribution can be non-negligible
+at the beginning of this selected trajectory, but it does not remain
+dynamically significant over its later positive-potential evolution.
+The conclusion is restricted to the stated one-loop field content,
+\(r=0.005\), and prescribed-radiation background.
+
+The fraction \(F_\theta\) is defined only while \(U_r(x,\pi)>0\).
+It is not extrapolated through the first potential zero, where its
+denominator vanishes. The absolute phase-dependent harmonics are
+exponentially suppressed with increasing \(x\).
+
+Reproduction:
+- `research/radion_wilson_h4_dynamical_significance_audit_2026-12-13.py`
+- `research/data/radion_wilson_h4_dynamical_significance_audit_2026-12-13.csv`
+
 ## Current conclusions and open work
 
 Established within the investigated effective model:
@@ -215,8 +265,9 @@ Still open:
 - Reliable constraint-preserving continuation beyond the first
   potential zero.
 - Full perturbation analysis and derivation of the radiation sector.
-- Establishing whether the H4-dependent contribution can remain
-  physically significant.
+- Testing whether a different 5D field content or a separately
+  derived radiation sector can sustain a significant phase contribution;
+  the current conclusion is specific to the stated one-loop model.
 
 All numerical findings in this report are computational diagnostics.
 They are not Lean-proved theorems or observational detections.
