@@ -1,4 +1,4 @@
-"""Fourth-order adiabatic WKB initial state and fourth-order energy subtraction for the vector zero mode.
+"""Second-order adiabatic WKB initial state and fourth-order energy subtraction for the vector zero mode.
 
 The background is the existing r=0.005 radion FRW tracker. The calculation
 uses the transverse zero mode of the independent 5D U(1) gauge field and
@@ -137,7 +137,7 @@ def integrate_background(x0, x1):
     }
 
 
-def fourth_order_adiabatic_wkb(K0, bg):
+def second_order_adiabatic_wkb(K0, bg):
     N = bg["N"]
     G = bg["G"]
     epsilon = bg["epsilon"]
@@ -177,7 +177,7 @@ def solve_mode(K0, bg):
     epsilon_spline = bg["epsilon_spline"]
     pump_spline = bg["pump_spline"]
 
-    W, W_s, W_spline = fourth_order_adiabatic_wkb(K0, bg)
+    W, W_s, W_spline = second_order_adiabatic_wkb(K0, bg)
     W0 = float(W[0])
     W_s0 = float(W_s[0])
     y0 = 1.0 / math.sqrt(2.0 * W0)
@@ -251,8 +251,8 @@ def solve_mode(K0, bg):
     return {
         "K_initial": float(K0),
         "K_final": float(Kf),
-        "WKB4_frequency_initial": W0,
-        "initial_adiabaticity_WKB4": abs(W_s0) / (W0 * W0),
+        "WKB2_frequency_initial": W0,
+        "initial_adiabaticity_WKB2": abs(W_s0) / (W0 * W0),
         "occupation_beta_squared": float(abs(beta)**2),
         "alpha_squared": float(abs(alpha)**2),
         "wronskian_initial": wronskian_initial,
