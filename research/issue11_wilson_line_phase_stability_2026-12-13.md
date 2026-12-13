@@ -245,6 +245,47 @@ Reproduction:
 - `research/radion_wilson_h4_dynamical_significance_audit_2026-12-13.py`
 - `research/data/radion_wilson_h4_dynamical_significance_audit_2026-12-13.csv`
 
+
+## Cosmic-time continuation: convergence and constraint audit
+
+Four cosmic-time integrations were performed for the same initial
+condition, \(g'_4=10^{-8}\), zero initial phase displacement, and
+zero initial angular speed. The independent-H formulation integrates
+the Hubble variable rather than reconstructing it algebraically.
+
+| Run | rtol | atol | max step | \(\tau(V=0)\) | Friedmann residual before \(V=0\) | Maximum residual |
+|---|---:|---:|---:|---:|---:|---:|
+| baseline | 2e-10 | 2e-12 | 1000 | 337484.729415 | 0.551485 | 1.01161 |
+| tight_atol | 2e-10 | 2e-18 | 1000 | 334628.294793 | 0.51397 | 1.01287 |
+| tight_rtol_atol | 2e-12 | 2e-18 | 1000 | 311679.427064 | 0.0107553 | 1.27384 |
+| refined_step | 2e-12 | 2e-18 | 250 | 311679.427052 | 0.0107553 | 1.27384 |
+
+No \(H=0\) event was detected in any run. The two tight-tolerance
+integrations agree on the first-zero time to the displayed precision,
+but the Friedmann residual still reaches approximately
+\(1.27\) over the full integration and approximately
+\(1.08\times10^{-2}\) before the first potential zero.
+
+The relative residual of the differentiated Friedmann identity
+remains below approximately \(8.1\times10^{-15}\). This local
+identity check does not prevent accumulated drift of the Friedmann
+constraint itself.
+
+The tight-tolerance cosmic-time run gives
+\(H(V=0)\approx1.70322\times10^{-13}\,\mathrm{GeV}\).
+The algebraic-Friedmann integration gives approximately
+\(1.69679\times10^{-13}\,\mathrm{GeV}\) for the same initial
+condition. The difference is about \(0.38\%\).
+
+**Conclusion:** the independent-H cosmic-time integration fails
+the Friedmann-constraint convergence test. Its failure to detect
+an \(H=0\) event is not evidence that a physical turnaround is absent.
+No conclusion about post-zero expansion or contraction is drawn.
+
+Reproduction:
+- `research/radion_wilson_cosmic_time_convergence_audit_2026-12-13.py`
+- `research/data/radion_wilson_cosmic_time_convergence_audit_2026-12-13.csv`
+
 ## Current conclusions and open work
 
 Established within the investigated effective model:
@@ -262,8 +303,9 @@ Still open:
 - Higher KK fluctuations and loop corrections to the zero-mode
   kinetic metric.
 - Asymptotic basin-of-attraction analysis.
-- Reliable constraint-preserving continuation beyond the first
-  potential zero.
+- A validated constraint-preserving continuation beyond the first
+  potential zero; the independent-H cosmic-time integrations fail the
+  Friedmann-constraint convergence test.
 - Full perturbation analysis and derivation of the radiation sector.
 - Testing whether a different 5D field content or a separately
   derived radiation sector can sustain a significant phase contribution;
