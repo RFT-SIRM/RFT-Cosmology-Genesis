@@ -194,7 +194,7 @@ def main():
         raise ArithmeticError("Mode Wronskian normalization drift exceeds tolerance.")
 
     with OUT_PATH.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\\n")
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
