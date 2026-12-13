@@ -47,8 +47,11 @@ The covariant homogeneous equations used are
 \frac{V_\theta}{f_\theta^2}=0.
 \]
 
-The direct reduction of the complete five-dimensional action remains
-a separate derivation task.
+The zero-mode Einstein-frame reduction is derived from the canonical
+five-dimensional Einstein-Hilbert and U(1) gauge kinetic terms in
+`research/RADION_WILSON_LINE_STABILIZATION_AND_H4_2026-12-12.md`.
+Higher KK fluctuations and loop corrections to the kinetic metric are
+outside this reduction.
 
 ## Transverse perturbation diagnostic
 
@@ -149,6 +152,49 @@ the existence or absence of a later H = 0 turnaround.
 The exploratory script is retained for reproducibility and
 provenance, not as evidence for post-crossing cosmological behavior.
 
+
+## Extended nonlinear basin scan to the first potential zero
+
+The same 120 initial conditions used in the finite FRW scan were
+continued with the algebraic-Friedmann physical integrator to the first
+potential zero.
+
+The grid contains three gauge couplings,
+\(g'_4=10^{-8},\sqrt{10^{-15}},10^{-7}\), eight initial phase
+offsets, and five initial angular-velocity ratios.
+
+All 120 trajectories reached the first zero with positive H.
+
+The circular resultant and corresponding circular spread are:
+
+| \(g'_4\) | Resultant | Circular spread |
+|---:|---:|---:|
+| \(10^{-8}\) | 0.0375252 | 2.56232 rad |
+| \(\sqrt{10^{-15}\!}\) | 0.139333 | 1.98539 rad |
+| \(10^{-7}\) | 0.156707 | 1.92529 rad |
+
+The endpoint phases do not concentrate at \(\theta=\pi\) over this
+initial-condition grid. This is a finite-time statement up to the first
+potential zero, not a theorem excluding every possible later attractor.
+
+A separate reflection-symmetry audit found 63 paired/self-paired
+initial conditions. Maximum residuals were:
+
+- phase reflection: \(1.42\times10^{-12}\) rad;
+- \(Z\)-reflection: \(2.35\times10^{-17}\);
+- relative H mismatch: \(9.22\times10^{-15}\);
+- x mismatch: \(3.98\times10^{-13}\).
+
+The maximum Friedmann closure residual was
+\(3.34\times10^{-16}\), and the maximum Raychaudhuri residual was
+\(4.42\times10^{-16}\).
+
+Reproduction:
+- `research/radion_wilson_twofield_zero_crossing_basin_scan_2026-12-13.py`
+- `research/data/radion_wilson_twofield_zero_crossing_basin_scan_2026-12-13.csv`
+- `research/radion_wilson_zero_crossing_basin_audit_2026-12-13.py`
+- `research/data/radion_wilson_zero_crossing_basin_audit_2026-12-13.csv`
+
 ## Current conclusions and open work
 
 Established within the investigated effective model:
@@ -163,8 +209,8 @@ Established within the investigated effective model:
 
 Still open:
 
-- Direct derivation of the field-space metric from the full
-  five-dimensional action.
+- Higher KK fluctuations and loop corrections to the zero-mode
+  kinetic metric.
 - Asymptotic basin-of-attraction analysis.
 - Reliable constraint-preserving continuation beyond the first
   potential zero.
