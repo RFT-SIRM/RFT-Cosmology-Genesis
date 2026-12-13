@@ -337,18 +337,20 @@ Established within the investigated effective model:
   phase-dependent barrier becomes negligible.
 - The first potential zero is reached with positive H in the
   constraint-controlled physical runs.
-- A constraint-reduced signed cosmic-time run passes the Friedmann
-  and radiation-continuity residual audits, crosses H = 0 after V = 0,
-  and enters contraction for the baseline initial condition.
+- The constraint-reduced signed cosmic-time integration passes the
+  Friedmann and radiation-continuity audits for the 120-point grid:
+  all 120 tested trajectories reach H = 0 with positive radiation
+  and continue into contraction to the prescribed h = -0.1 boundary.
 
 Still open:
 
 - Higher KK fluctuations and loop corrections to the zero-mode
   kinetic metric.
 - Asymptotic basin-of-attraction analysis.
-- Extending the validated signed cosmic-time continuation across
-  the initial-phase and gauge-coupling grid. The current turnaround
-  result is established for the baseline initial condition only.
+- Extending the turnaround analysis beyond the finite grid of
+  three couplings, eight initial phase offsets, and five initial
+  angular-velocity ratios. The scan does not establish a global
+  basin of attraction or a universal turnaround.
 - Full perturbation analysis and derivation of the radiation sector.
 - Testing whether a different 5D field content or a separately
   derived radiation sector can sustain a significant phase contribution;
