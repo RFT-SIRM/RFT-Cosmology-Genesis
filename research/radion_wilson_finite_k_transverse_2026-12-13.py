@@ -17,7 +17,7 @@ R = transverse.R
 G4_VALUES = transverse.G4_VALUES
 K_END_TARGETS = (0.0, 0.1, 1.0, 10.0)
 AMP = transverse.INITIAL_AMPLITUDE
-GRID_SIZE = transverse.GRID_SIZE
+GRID_SIZE = max(3201, transverse.GRID_SIZE)
 RTOL = 1e-9
 ATOL = 1e-13
 
@@ -288,6 +288,9 @@ for g4 in G4_VALUES:
         entropy_sigma_max_profile = np.empty(GRID_SIZE, dtype=float)
         entropy_sigma_min_profile = np.empty(GRID_SIZE, dtype=float)
         entropy_determinant_profile = np.empty(GRID_SIZE, dtype=float)
+        entropy_transfer_matrix_profile = np.empty(
+            (GRID_SIZE, 2, 2), dtype=float
+        )
 
         for i in range(GRID_SIZE):
             fundamental = np.array([
@@ -304,6 +307,7 @@ for g4 in G4_VALUES:
             entropy_sigma_max_profile[i] = singular_values[0]
             entropy_sigma_min_profile[i] = singular_values[-1]
             entropy_determinant_profile[i] = np.linalg.det(transfer)
+            entropy_transfer_matrix_profile[i, :, :] = transfer
 
         expected_det = WRONSKIAN_EXPECTED_DETERMINANT_GRID
         wronskian_relative_profile = (
@@ -344,6 +348,15 @@ for g4 in G4_VALUES:
                 "k_over_aH": k_ratio,
                 "angular_frequency2_over_H2": angular_frequency[i],
                 "entropy_frequency2_over_H2": entropy_frequency[i],
+                "epsilon_H": float(b["epsilon_H"]),
+                "entropy_transfer_matrix_11":
+                    float(entropy_transfer_matrix_profile[i, 0, 0]),
+                "entropy_transfer_matrix_12":
+                    float(entropy_transfer_matrix_profile[i, 0, 1]),
+                "entropy_transfer_matrix_21":
+                    float(entropy_transfer_matrix_profile[i, 1, 0]),
+                "entropy_transfer_matrix_22":
+                    float(entropy_transfer_matrix_profile[i, 1, 1]),
                 "entropy_transfer_standard_basis_max_singular":
                     float(entropy_sigma_max_profile[i]),
                 "entropy_transfer_standard_basis_min_singular":
