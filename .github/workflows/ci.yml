@@ -18,3 +18,5 @@ jobs:
           pip install -r requirements.txt
       - name: Run tests
         run: python -m pytest -q
+      - name: Reproduce radion vector zero-mode spectrum and energy budget
+        run: python research/radion_vector_zero_mode_production_2026-12-13.py
