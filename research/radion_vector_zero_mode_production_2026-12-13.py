@@ -332,7 +332,7 @@ def main():
     rho_background = 3.0 * M4**2 * Hf**2
     rho_radiation = Om_r_f * rho_background
     prefactor_particle = H0**4 * math.exp(-4.0 * Nf) / math.pi**2
-    prefactor_adiabatic = H0**4 * math.exp(-4.0 * Nf) / (2.0 * math.pi**2)
+    prefactor_adiabatic = H0**4 * math.exp(-4.0 * Nf) / (4.0 * math.pi**2)
 
     budget_rows = []
     particle_results = {}
@@ -385,7 +385,7 @@ def main():
     })
 
     I_part, rho_part, omega_part = particle_results[1.25]
-    source_to_radion_friction_bound = omega_part / (3.0 * Xf)
+    source_to_radion_friction_scale = omega_part / (3.0 * Xf)
     delta_H_over_H = 0.5 * omega_part
     K_thermal = reference["T0"] / H0
     p_tail = particle_integral(rows, 1.25)[3]
@@ -409,7 +409,7 @@ def main():
     print("fourth-order subtracted J [1.25,10]:", J_ren)
     print("fourth-order subtracted rho band [GeV^4]:", rho_ren_band)
     print("fourth-order subtracted Omega band:", omega_ren_band)
-    print("upper bound on radion-source/friction:", source_to_radion_friction_bound)
+    print("indicative radion-source/friction scale (not a rigorous bound):", source_to_radion_friction_scale)
     print("delta H/H from particle component:", delta_H_over_H)
     print("IR caveat: K0<1.25 is not fixed by an adiabatic initial state.")
     print("UV tail caveat: particle tail is fitted; vacuum-polarization tail and finite local counterterms need a UV renormalization condition.")
