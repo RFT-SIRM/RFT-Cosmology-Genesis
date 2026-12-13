@@ -286,6 +286,46 @@ Reproduction:
 - `research/radion_wilson_cosmic_time_convergence_audit_2026-12-13.py`
 - `research/data/radion_wilson_cosmic_time_convergence_audit_2026-12-13.csv`
 
+
+## Constraint-reduced cosmic-time continuation through turnaround
+
+The independent-H cosmic-time formulation failed its Friedmann constraint
+audit. A reduced formulation was therefore integrated using the signed
+Hubble variable and reconstructing the radiation density algebraically
+from the Friedmann constraint at every evaluation. The reconstructed
+radiation was independently checked against its continuity equation.
+
+For the baseline initial condition ($r=0.005$, $g'_4=10^{-8}$,
+initial phase displacement zero, initial angular speed zero):
+
+- The first potential zero occurs at $\\tau=311362.412960$,
+  with $H=1.698790301e-13$ GeV and positive radiation.
+- The first expansion-to-contraction crossing $H=0$ occurs at
+  $\\tau=5396738.903744$,
+  $N=7.839870435$ and
+  $x=510.655081103$.
+- At $H=0$, the potential is
+  $V=-4.316374049e+09$ GeV$^4$,
+  radiation remains positive at
+  $1.988481089e-14$, and
+  $\\dot h=-4.255285625e-14$.
+- The run continues into contraction and terminates at the prescribed
+  $h=-0.1$ boundary. No radiation-zero event occurs.
+- Maximum algebraic Friedmann residual:
+  $4.857e-17$.
+- Maximum relative radiation-continuity residual:
+  $5.514e-16$.
+
+This establishes a constraint-controlled turnaround for this baseline
+trajectory. It does not establish the same outcome for the full initial
+condition grid or all gauge couplings. The radiation sector is still
+externally specified; it has not been derived from the five-dimensional
+theory.
+
+Reproduction:
+- `research/radion_wilson_cosmic_time_constraint_reduced_2026-12-13.py`
+- `research/data/radion_wilson_cosmic_time_constraint_reduced_2026-12-13.csv`
+
 ## Current conclusions and open work
 
 Established within the investigated effective model:
@@ -297,15 +337,18 @@ Established within the investigated effective model:
   phase-dependent barrier becomes negligible.
 - The first potential zero is reached with positive H in the
   constraint-controlled physical runs.
+- A constraint-reduced signed cosmic-time run passes the Friedmann
+  and radiation-continuity residual audits, crosses H = 0 after V = 0,
+  and enters contraction for the baseline initial condition.
 
 Still open:
 
 - Higher KK fluctuations and loop corrections to the zero-mode
   kinetic metric.
 - Asymptotic basin-of-attraction analysis.
-- A validated constraint-preserving continuation beyond the first
-  potential zero; the independent-H cosmic-time integrations fail the
-  Friedmann-constraint convergence test.
+- Extending the validated signed cosmic-time continuation across
+  the initial-phase and gauge-coupling grid. The current turnaround
+  result is established for the baseline initial condition only.
 - Full perturbation analysis and derivation of the radiation sector.
 - Testing whether a different 5D field content or a separately
   derived radiation sector can sustain a significant phase contribution;
