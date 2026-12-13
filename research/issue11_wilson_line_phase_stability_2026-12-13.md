@@ -356,3 +356,37 @@ Still open:
 
 All numerical findings in this report are computational diagnostics.
 They are not Lean-proved theorems or observational detections.
+
+## Constraint-reduced cosmic-time turnaround grid (120 trajectories)
+
+The independent-H cosmic-time integration was not used for this result:
+its Friedmann constraint drift became order one. The present scan instead
+reconstructs radiation density algebraically from the Friedmann constraint
+at every right-hand-side evaluation and evolves the signed Hubble variable
+through zero.
+
+The scan covers 120 trajectories: three values of the one-loop coupling
+(\(g'_4=10^{-8},\sqrt{10^{-15}},10^{-7}\)), eight initial phase offsets
+and five initial angular-velocity ratios.
+
+All 120 trajectories reached \(H=0\) with positive radiation density.
+All continued into the contracting branch until the \(h=-0.1\) cutoff.
+There were zero exceptions and zero incomplete rows.
+
+At the turnaround, the results by coupling were:
+
+| \(g'_4\) | \(\tau(H=0)\) | \(N(H=0)\) | \(x(H=0)\) | \(V(H=0)\) [GeV⁴] |
+|---|---:|---:|---:|---:|
+| \(10^{-8}\) | 5396738.904–5396840.255 | 7.83987044–7.83989379 | 510.624413–510.655081 | \(-4.31637405\cdot10^9\) to \(-4.31566321\cdot10^9\) |
+| \(\sqrt{10^{-15}}\) | 5396722.615–5396882.896 | 7.83986745–7.83990324 | 510.621702–510.655719 | \(-4.31638883\cdot10^9\) to \(-4.31560032\cdot10^9\) |
+| \(10^{-7}\) | 5396732.428–5396860.613 | 7.83986941–7.83989805 | 510.623641–510.655081 | \(-4.31637405\cdot10^9\) to \(-4.31564529\cdot10^9\) |
+
+The maximum algebraic Friedmann residual over the scan was
+\(4.85722573273506\times10^{-17}\). The maximum relative radiation
+continuity residual was \(7.127567028514687\times10^{-16}\).
+
+Thus, within this finite 120-trajectory grid and the stated constraint-reduced
+model, the expanding solution reaches a regular \(H=0\) turnaround with
+positive radiation and proceeds into contraction. This is a numerical
+parameter-grid result, not a proof of global stability, an asymptotic
+attractor, or a complete cosmological model.
