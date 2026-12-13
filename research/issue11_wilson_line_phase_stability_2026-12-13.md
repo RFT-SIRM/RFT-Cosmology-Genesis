@@ -1,0 +1,176 @@
+# Issue #11 — Wilson-line phase stability research
+
+Date: 2026-12-13
+
+## Scope
+
+Numerical and analytical investigation of the effective two-field
+Einstein-frame radion–Wilson-line model along the r = 0.005 FRW
+background.
+
+The radiation component remains externally prescribed. These results
+are not a derivation of the radiation sector from the five-dimensional
+theory and are not a complete cosmological solution.
+
+## Effective field-space geometry
+
+The field-space metric used in the two-field analysis is
+
+\[
+ds^2=d\chi^2+f_\theta(\chi)^2d\theta^2,
+\]
+
+with
+
+\[
+f_\theta=(g'_4L)^{-1}\exp(-\beta\chi/M_4),
+\qquad
+\beta=\sqrt{2/3}.
+\]
+
+Its scalar curvature is
+
+\[
+R_{\rm field}=-\frac{4}{3M_4^2}.
+\]
+
+The covariant homogeneous equations used are
+
+\[
+\ddot\chi+3H\dot\chi+
+\frac{\beta}{M_4}f_\theta^2\dot\theta^2+V_\chi=0,
+\]
+
+\[
+\ddot\theta+
+\left(3H-\frac{2\beta}{M_4}\dot\chi\right)\dot\theta+
+\frac{V_\theta}{f_\theta^2}=0.
+\]
+
+The direct reduction of the complete five-dimensional action remains
+a separate derivation task.
+
+## Transverse perturbation diagnostic
+
+The entropy-mass diagnostic along the radial trajectory is
+
+\[
+m_s^2=
+\frac{V_{\theta\theta}}{f_\theta^2}
+-\frac{\beta V_\chi}{M_4}
+-\frac{\beta^2\dot\chi^2}{M_4^2}.
+\]
+
+This is a linear superhorizon diagnostic, not a complete coupled
+perturbation or Boltzmann calculation.
+
+## Nonlinear initial-condition scan
+
+A scan of 120 trajectories was performed using three values of the
+gauge coupling, eight initial phase offsets, and five initial angular
+velocity ratios.
+
+All 120 trajectories reached the end of the original finite FRW
+integration interval. Reflection-paired trajectories agree with a
+maximum residual of approximately 4.64e-13.
+
+The final phase depends strongly on the initial phase and angular
+velocity. This finite-time scan does not establish an asymptotic basin
+of attraction for theta = pi.
+
+## Late-time phase dynamics
+
+The phase-dependent barrier becomes negligible. The corrected direct
+charged-sector evaluation gives a final barrier fraction of order
+3e-42.
+
+The angular momentum
+
+\[
+J_\theta=a^3f_\theta^2\dot\theta
+\]
+
+is approximately conserved in the late regime.
+
+The corrected free-rotor prediction
+
+\[
+Z_{\rm free}(N)=
+Z_c e^{-3(N-N_c)}
+\frac{f_c}{f}\frac{H_c}{H}
+\]
+
+reproduces the selected numerical trajectories with maximum phase
+error no greater than approximately 6.1e-7 radians. The maximum
+relative angular-velocity prediction error is below 3.4e-7.
+
+The result supports a transition to effectively free angular motion
+after suppression of the phase-dependent potential. It does not prove
+that theta = pi is a nonlinear attractor.
+
+## First zero of the potential
+
+Twelve physical two-field trajectories were integrated using an
+algebraic Friedmann reconstruction of H.
+
+All twelve reached the first radial potential zero at
+
+\[
+x=454.818014077669.
+\]
+
+The crossing occurred with positive H:
+
+\[
+H\simeq 1.698\times10^{-13}\ {\rm GeV}.
+\]
+
+The maximum Friedmann closure residual was approximately 2.22e-16,
+and the maximum Raychaudhuri residual was approximately 4.30e-16.
+
+Therefore the first crossing of V = 0 is not itself an expansion
+turnaround in these trajectories.
+
+## Cosmic-time continuation: diagnostic only
+
+The exploratory signed-H cosmic-time continuation integrates h as
+a signed variable and does not impose the positive square-root branch.
+
+However, its late-time Friedmann constraint residual becomes
+comparable to the physical h^2 scale. In the recorded diagnostic,
+the maximum absolute residual is approximately 1.93e-12, while
+h^2 is approximately 1.91e-12 at the point of maximum relative
+residual.
+
+Consequently, this continuation is not accepted as a reliable
+physical solution beyond that point. It does not establish either
+the existence or absence of a later H = 0 turnaround.
+
+The exploratory script is retained for reproducibility and
+provenance, not as evidence for post-crossing cosmological behavior.
+
+## Current conclusions and open work
+
+Established within the investigated effective model:
+
+- Covariant homogeneous two-field equations are implemented.
+- The transverse entropy-mass diagnostic is available.
+- A reproducible nonlinear finite-time initial-condition scan exists.
+- The late phase dynamics approaches a free-rotor regime as the
+  phase-dependent barrier becomes negligible.
+- The first potential zero is reached with positive H in the
+  constraint-controlled physical runs.
+
+Still open:
+
+- Direct derivation of the field-space metric from the full
+  five-dimensional action.
+- Asymptotic basin-of-attraction analysis.
+- Reliable constraint-preserving continuation beyond the first
+  potential zero.
+- Full perturbation analysis and derivation of the radiation sector.
+- Establishing whether the H4-dependent contribution can remain
+  physically significant.
+
+All numerical findings in this report are computational diagnostics.
+They are not Lean-proved theorems or observational detections.
