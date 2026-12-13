@@ -387,6 +387,10 @@ def main():
         rows,
     )
     write_csv(
+        Path("research/data/radion_wilson_turnaround_extended_velocity_grid_2026-12-13.csv"),
+        rows,
+    )
+    write_csv(
         Path("research/data/radion_wilson_turnaround_extended_velocity_summary_2026-12-13.csv"),
         summaries,
     )
