@@ -314,8 +314,8 @@ def main():
 
     mode_rows = [
         {key: row[key] for key in (
-            "K_initial", "K_final", "WKB2_frequency_initial",
-            "initial_adiabaticity_WKB2", "occupation_beta_squared",
+            "K_initial", "K_final", "WKB4_frequency_initial",
+            "initial_adiabaticity_WKB4", "occupation_beta_squared",
             "alpha_squared", "wronskian_initial", "wronskian_final",
             "wronskian_drift", "solver_nfev",
             "dimensionless_energy_subtracted",
