@@ -20,3 +20,12 @@ jobs:
         run: python -m pytest -q
       - name: Reproduce radion vector zero-mode spectrum and energy budget
         run: python research/radion_vector_zero_mode_production_2026-12-13.py
+      - name: Upload reproduced spectra and energy budget
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: radion-vector-zero-mode-results
+          path: |
+            research/data/radion_vector_zero_mode_production_2026-12-13.csv
+            research/data/radion_vector_zero_mode_energy_budget_2026-12-13.csv
+          if-no-files-found: warn
