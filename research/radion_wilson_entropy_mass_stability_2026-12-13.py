@@ -160,12 +160,16 @@ def integrate_entropy_mode(bg, mass_ratio):
     # Since f is proportional to x^(-1), delta(theta)/delta(theta)_0
     # = (Q_s/Q_s0) (x/x0).
     phase_ratio = q * x_eval / float(bg["x"][0])
+    phase_velocity_ratio = (
+        q_n + 2.0 * X_spline(N_eval) * q
+    ) * x_eval / float(bg["x"][0])
 
     return {
         "N": N_eval,
         "Q_ratio": q,
         "Q_N_ratio": q_n,
         "phase_ratio": phase_ratio,
+        "phase_velocity_ratio": phase_velocity_ratio,
         "nfev": int(result.nfev),
     }
 
@@ -222,7 +226,7 @@ def main():
             "maximum_abs_Q_ratio": float(np.max(q_abs)),
             "phase_ratio_final": float(mode["phase_ratio"][-1]),
             "maximum_abs_phase_ratio": float(np.max(phase_abs)),
-            "maximum_abs_phase_velocity_ratio": float(np.max(np.abs(mode["Q_N_ratio"]))),
+            "maximum_abs_phase_velocity_ratio": float(np.max(np.abs(mode["phase_velocity_ratio"]))),
             "solver_nfev": mode["nfev"],
             "result": "positive_entropy_mass_finite_interval",
         }
@@ -237,6 +241,7 @@ def main():
                 "Q_s_over_Q_s0": float(mode["Q_ratio"][j]),
                 "Q_s_N_over_Q_s0": float(mode["Q_N_ratio"][j]),
                 "delta_theta_over_delta_theta0": float(mode["phase_ratio"][j]),
+                "delta_theta_N_over_delta_theta0": float(mode["phase_velocity_ratio"][j]),
             })
 
         print(
@@ -246,11 +251,68 @@ def main():
             flush=True,
         )
 
+    # Tight convergence checks for the two largest couplings, which have
+    # the highest initial entropy frequencies and the largest phase transfer.
+    convergence_rows = []
+    for coupling in (1e-7, 1e-6):
+        mass_ratio = (
+            coupling * coupling * components["angular_unit_over_H2"]
+            + components["connection_over_H2"]
+            + components["curvature_over_H2"]
+        )
+        mode = integrate_entropy_mode(bg, mass_ratio)
+        N_start = float(bg["N"][0])
+        N_end = float(bg["N"][-1])
+        X0 = float(CubicSpline(bg["N"], bg["X"])(N_start))
+        mass_spline = CubicSpline(bg["N"], mass_ratio)
+        eps_spline = CubicSpline(bg["N"], bg["epsilon"])
+
+        def tight_rhs(n, state):
+            q, q_n = state
+            return [
+                q_n,
+                -(3.0 - float(eps_spline(n))) * q_n
+                - float(mass_spline(n)) * q,
+            ]
+
+        tight = solve_ivp(
+            tight_rhs, (N_start, N_end), [1.0, -2.0 * X0],
+            method="DOP853", rtol=1e-12, atol=1e-14,
+            max_step=0.0025, t_eval=[N_end],
+        )
+        if not tight.success or tight.y.shape[1] != 1:
+            raise RuntimeError(f"Tight entropy convergence run failed for g4={coupling}.")
+        x_ratio = float(bg["x"][-1] / bg["x"][0])
+        coarse_phase = float(mode["phase_ratio"][-1])
+        tight_phase = float(tight.y[0, -1] * x_ratio)
+        relative = abs(tight_phase - coarse_phase) / max(abs(tight_phase), 1e-30)
+        if relative > 1e-7:
+            raise ArithmeticError(
+                f"Entropy-mode convergence failed for g4={coupling}: {relative}"
+            )
+        convergence_rows.append({
+            "g4": float(coupling),
+            "coarse_phase_transfer": coarse_phase,
+            "tight_phase_transfer": tight_phase,
+            "relative_difference": relative,
+            "coarse_nfev": int(mode["nfev"]),
+            "tight_nfev": int(tight.nfev),
+        })
+        print(
+            f"g4={coupling:.8e} refined phase transfer={tight_phase:.12e} "
+            f"relative difference={relative:.3e}",
+            flush=True,
+        )
+
     if len(summary_rows) != len(COUPLINGS):
         raise ArithmeticError("Unexpected coupling summary length.")
 
     write_csv(SUMMARY_OUT, summary_rows)
     write_csv(MODE_OUT, mode_rows)
+    write_csv(
+        ROOT / "research/data/radion_wilson_entropy_mode_convergence_2026-12-13.csv",
+        convergence_rows,
+    )
 
 
 if __name__ == "__main__":
