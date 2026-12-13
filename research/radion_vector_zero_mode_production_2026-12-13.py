@@ -80,7 +80,8 @@ def calculate_pump(sol, u0, u1):
     common = 3.0 * X * X + 2.0 * Om
     X_N = -3.0 * X + np.sqrt(3.0 / 2.0) * lam * Y * Y + X * common
 
-    # 5D gauge kinetic term reduces to -Z F^2/4, Z=Phi^(1/3).
+    # Independent 5D U(1) gauge field (distinct from the metric KK graviphoton):
+    # its kinetic term reduces to -Z F^2/4, Z=Phi^(1/3).
     # Since x is proportional to Phi^(1/3), I=sqrt(Z) is proportional to sqrt(x).
     # I_N/I = X, hence I_{eta eta}/[I(aH)^2] = X_N+(1-eps)X+X^2.
     pump = X_N + (1.0 - eps) * X + X * X
