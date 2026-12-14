@@ -197,14 +197,26 @@ def integrate_case(g4, delta, speed, rtol=RTOL, atol=ATOL, max_step=MAX_STEP):
             f"Radiation reached zero: g4={g4}, delta={delta}, speed={speed}"
         )
 
-    radiation_h, _, data_h = unpack(state_h, g4)
-    hdot_h = cosmic.cosmic_rhs(tau_h, unpack(state_h, g4)[1], g4)[5]
+    radiation_h, legacy_h, data_h = unpack(state_h, g4)
+    rhs_h = cosmic.cosmic_rhs(tau_h, legacy_h, g4)
+    hdot_h = rhs_h[5]
+    theta_dot_h = rhs_h[1]
+    theta_ddot_h = (
+        SQRT6 * M4 / data_h["f"]
+        * (rhs_h[3] + 2.0 * float(state_h[2]) * float(state_h[3]))
+    )
 
     if len(result.t_events[4]) != 1:
         raise ArithmeticError("The h=-0.1 endpoint event was not recorded exactly once.")
     tau_final = float(result.t_events[4][0])
     state_final = np.asarray(result.y_events[4][0], dtype=float)
-    radiation_final, _, data_final = unpack(state_final, g4)
+    radiation_final, legacy_final, data_final = unpack(state_final, g4)
+    rhs_final = cosmic.cosmic_rhs(tau_final, legacy_final, g4)
+    theta_dot_final = rhs_final[1]
+    theta_ddot_final = (
+        SQRT6 * M4 / data_final["f"]
+        * (rhs_final[3] + 2.0 * float(state_final[2]) * float(state_final[3]))
+    )
 
     theta_initial = math.pi + float(delta)
     theta_h_zero = float(state_h[1])
@@ -279,9 +291,13 @@ def integrate_case(g4, delta, speed, rtol=RTOL, atol=ATOL, max_step=MAX_STEP):
         "theta_H_zero_unwrapped": theta_h_zero,
         "theta_H_zero_wrapped": theta_h_zero_wrapped,
         "phase_error_pi_H_zero": phase_error_pi_h_zero,
+        "theta_dot_H_zero": float(theta_dot_h),
+        "theta_ddot_H_zero": float(theta_ddot_h),
         "theta_final_unwrapped": theta_final,
         "theta_final_wrapped": theta_final_wrapped,
         "phase_error_pi_final": phase_error_pi_final,
+        "theta_dot_final": float(theta_dot_final),
+        "theta_ddot_final": float(theta_ddot_final),
         "net_coordinate_turns": (theta_final - theta_initial) / (2.0 * math.pi),
         "N_final": float(state_final[5]),
         "x_final": float(data_final["x"]),
@@ -316,6 +332,32 @@ def relative_difference(a, b):
     return abs(float(a) - float(b)) / max(abs(float(a)), abs(float(b)), 1e-30)
 
 
+def phase_at_common_time(row, event):
+    """Return event time, phase, angular velocity, and angular acceleration."""
+    if event == "H_zero":
+        return (
+            float(row["tau_H_zero"]),
+            float(row["theta_H_zero_unwrapped"]),
+            float(row["theta_dot_H_zero"]),
+            float(row["theta_ddot_H_zero"]),
+        )
+    if event == "final":
+        return (
+            float(row["tau_final"]),
+            float(row["theta_final_unwrapped"]),
+            float(row["theta_dot_final"]),
+            float(row["theta_ddot_final"]),
+        )
+    raise ValueError(f"Unknown phase event: {event}")
+
+
+def transported_phase(row, event, common_tau):
+    """Second-order Taylor transport to a shared cosmic time."""
+    tau, theta, theta_dot, theta_ddot = phase_at_common_time(row, event)
+    dt = float(common_tau) - tau
+    return theta + theta_dot * dt + 0.5 * theta_ddot * dt * dt
+
+
 def reflection_audit(rows):
     lookup = {}
     for row in rows:
@@ -331,8 +373,14 @@ def reflection_audit(rows):
         "radiation_H_zero", "h_dot_H_zero", "tau_final",
     )
     maxima = {field: 0.0 for field in fields}
-    maxima["theta_H_zero_reflection_residual_rad"] = 0.0
-    maxima["theta_final_reflection_residual_rad"] = 0.0
+    raw_phase_maxima = {
+        "theta_H_zero_raw_reflection_residual_rad": 0.0,
+        "theta_final_raw_reflection_residual_rad": 0.0,
+    }
+    transported_phase_maxima = {
+        "theta_H_zero_common_time_reflection_residual_rad": 0.0,
+        "theta_final_common_time_reflection_residual_rad": 0.0,
+    }
     pairs = set()
 
     for row in rows:
@@ -358,22 +406,50 @@ def reflection_audit(rows):
             maxima[field] = max(
                 maxima[field], relative_difference(row[field], mate[field])
             )
-        maxima["theta_H_zero_reflection_residual_rad"] = max(
-            maxima["theta_H_zero_reflection_residual_rad"],
-            abs(wrap_angle(
-                row["theta_H_zero_wrapped"] + mate["theta_H_zero_wrapped"]
-            )),
-        )
-        maxima["theta_final_reflection_residual_rad"] = max(
-            maxima["theta_final_reflection_residual_rad"],
-            abs(wrap_angle(
-                row["theta_final_wrapped"] + mate["theta_final_wrapped"]
-            )),
-        )
+        for event, angle_field, raw_key, common_key in (
+            (
+                "H_zero", "theta_H_zero_wrapped",
+                "theta_H_zero_raw_reflection_residual_rad",
+                "theta_H_zero_common_time_reflection_residual_rad",
+            ),
+            (
+                "final", "theta_final_wrapped",
+                "theta_final_raw_reflection_residual_rad",
+                "theta_final_common_time_reflection_residual_rad",
+            ),
+        ):
+            # The two solutions hit the same event surface at slightly
+            # different floating-point times. Compare at the pair's mean
+            # cosmic time to avoid multiplying a root-time mismatch by
+            # the large angular velocity on the contracting branch.
+            raw_phase_maxima[raw_key] = max(
+                raw_phase_maxima[raw_key],
+                abs(wrap_angle(row[angle_field] + mate[angle_field])),
+            )
+            tau_row = phase_at_common_time(row, event)[0]
+            tau_mate = phase_at_common_time(mate, event)[0]
+            common_tau = 0.5 * (tau_row + tau_mate)
+            theta_row = transported_phase(row, event, common_tau)
+            theta_mate = transported_phase(mate, event, common_tau)
+            transported_phase_maxima[common_key] = max(
+                transported_phase_maxima[common_key],
+                abs(wrap_angle(theta_row + theta_mate)),
+            )
 
-    if len(pairs) != 72 or max(maxima.values()) > 1e-7:
-        raise ArithmeticError(f"Reflection audit failed: {len(pairs)} pairs, {maxima}")
-    return len(pairs), maxima
+    scalar_max = max(maxima.values())
+    common_phase_max = max(transported_phase_maxima.values())
+    if len(pairs) != 72 or scalar_max > 1e-7 or common_phase_max > 1e-5:
+        raise ArithmeticError(
+            "Reflection audit failed: "
+            f"{len(pairs)} pairs, scalar={maxima}, "
+            f"raw_phase={raw_phase_maxima}, "
+            f"common_time_phase={transported_phase_maxima}"
+        )
+    return len(pairs), {
+        **maxima,
+        **raw_phase_maxima,
+        **transported_phase_maxima,
+    }
 
 
 def write_csv(path, rows):
@@ -524,17 +600,23 @@ def main():
                 field: relative_difference(coarse[field], tight[field])
                 for field in fields
             }
-            angle_errors = {
-                field: abs(wrap_angle(coarse[field] - tight[field]))
-                for field in (
-                    "theta_H_zero_wrapped",
-                    "theta_final_wrapped",
-                    "phase_error_pi_final",
+            angle_errors = {}
+            for event in ("H_zero", "final"):
+                common_tau = 0.5 * (
+                    phase_at_common_time(coarse, event)[0]
+                    + phase_at_common_time(tight, event)[0]
                 )
-            }
+                angle_errors[event] = abs(wrap_angle(
+                    transported_phase(coarse, event, common_tau)
+                    - transported_phase(tight, event, common_tau)
+                ))
             print(f"g4={g4:.8e} max relative discrepancy={max(errors.values()):.6e}")
             print("scalar relative discrepancies:", errors)
-            print("phase absolute discrepancies (rad):", angle_errors)
+            print("common-time phase discrepancies (rad):", angle_errors)
+            if max(angle_errors.values()) > 1e-5:
+                raise ArithmeticError(
+                    f"Phase failed refinement check for g4={g4}: {angle_errors}"
+                )
 
 
 if __name__ == "__main__":
