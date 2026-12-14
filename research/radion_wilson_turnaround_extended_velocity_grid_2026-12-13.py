@@ -1,8 +1,8 @@
+import argparse
 import csv
 import importlib.util
 import math
 import os
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -24,6 +24,11 @@ H_REF = float(cosmic.H_ref)
 X_LOWER = float(cosmic.x_lower)
 
 G4_VALUES = (1e-8, math.sqrt(1e-15), 1e-7)
+G4_LABELS = {
+    "1e-8": G4_VALUES[0],
+    "sqrt1e-15": G4_VALUES[1],
+    "1e-7": G4_VALUES[2],
+}
 DELTA_VALUES = np.linspace(-math.pi, math.pi, 8, endpoint=False)
 SPEED_VALUES = (-0.20, -0.10, -0.05, 0.05, 0.10, 0.20)
 
@@ -382,8 +387,8 @@ def integrate_case(g4, delta, speed, rtol=RTOL, atol=ATOL, max_step=MAX_STEP, ph
         "solver_function_evaluations": int(result.nfev),
         "termination": termination,
     }
-    # Keep the DOP853 dense interpolant for same-cosmic-time symmetry checks.
-    # It is deliberately not stored in the CSV row.
+    # The unwrapped phases are reconstructed independently by quadrature
+    # over the DOP853 dense output and stored in the row.
     return row
 
 
@@ -489,9 +494,9 @@ def write_csv(path, rows):
         writer.writerows(rows)
 
 
-def summarize(rows):
+def summarize(rows, g4_values=G4_VALUES):
     output = []
-    for g4 in G4_VALUES:
+    for g4 in g4_values:
         group = [row for row in rows if row["g4"] == g4]
         if len(group) != 48:
             raise ArithmeticError(f"Expected 48 rows for g4={g4}, got {len(group)}")
@@ -540,35 +545,65 @@ def summarize(rows):
 
 
 def main():
+    parser = argparse.ArgumentParser(
+        description="Run the Issue 11 Wilson-line turnaround and contraction scan."
+    )
+    parser.add_argument(
+        "--g4",
+        choices=tuple(G4_LABELS),
+        help="Run only the selected gauge coupling; omit for the full 144-trajectory grid.",
+    )
+    parser.add_argument(
+        "--refine",
+        action="store_true",
+        help="Run a tighter max-winding convergence check for each selected coupling.",
+    )
+    args = parser.parse_args()
+
+    selected_g4 = (
+        G4_VALUES if args.g4 is None else (G4_LABELS[args.g4],)
+    )
+    expected_trajectories = 48 * len(selected_g4)
+    expected_pairs = 24 * len(selected_g4)
+
     series_errors = build_fast_potential()
     print("Maximum absolute fast-series discrepancies (U, U_x, U_theta):", series_errors)
+    print("Selected gauge couplings:", selected_g4)
+
+    output_dir = Path(os.environ.get("ISSUE11_OUTPUT_DIR", "research/data"))
+    grid_path = output_dir / "radion_wilson_turnaround_extended_velocity_grid_2026-12-13.csv"
+    summary_path = output_dir / "radion_wilson_turnaround_extended_velocity_summary_2026-12-13.csv"
 
     rows = []
-    for g4 in G4_VALUES:
+    for g4 in selected_g4:
         for delta in DELTA_VALUES:
             for speed in SPEED_VALUES:
                 row = integrate_case(float(g4), float(delta), float(speed))
                 rows.append(row)
+
+                # Keep a recoverable checkpoint even if a long matrix job is
+                # interrupted before its selected coupling has finished.
+                write_csv(grid_path, rows)
                 print(
                     f"g4={g4:.8e} delta={delta:+.6f} speed={speed:+.3f} "
                     f"tau_H={row['tau_H_zero']:.6f} rho_H={row['radiation_H_zero']:.6e} "
                     f"Friedmann={row['maximum_Friedmann_residual']:.3e} "
-                    f"continuity={row['maximum_relative_radiation_continuity_residual']:.3e}",
+                    f"continuity={row['maximum_relative_radiation_continuity_residual']:.3e} "
+                    f"checkpoint_rows={len(rows)}",
                     flush=True,
                 )
 
-    if len(rows) != 144:
-        raise ArithmeticError(f"Expected 144 trajectories, got {len(rows)}")
+    if len(rows) != expected_trajectories:
+        raise ArithmeticError(
+            f"Expected {expected_trajectories} trajectories, got {len(rows)}"
+        )
 
-    summaries = summarize(rows)
-    output_dir = Path(os.environ.get("ISSUE11_OUTPUT_DIR", "research/data"))
-    grid_path = output_dir / "radion_wilson_turnaround_extended_velocity_grid_2026-12-13.csv"
-    summary_path = output_dir / "radion_wilson_turnaround_extended_velocity_summary_2026-12-13.csv"
+    summaries = summarize(rows, selected_g4)
     write_csv(grid_path, rows)
     write_csv(summary_path, summaries)
 
-    # Persist this run's complete data before assertions so failed audits
-    # still leave the numerical evidence that triggered them.
+    # Persist the complete grid and summary before assertions so failed audits
+    # still leave all numerical evidence.
     pair_count, reflection_errors = reflection_audit(rows)
     scalar_discrepancy = max(
         value for key, value in reflection_errors.items()
@@ -579,7 +614,7 @@ def main():
         if key.endswith("_event_reflection_residual_rad")
     )
     reflection_audit_passed = (
-        pair_count == 72
+        pair_count == expected_pairs
         and scalar_discrepancy <= 1e-7
         and phase_discrepancy <= 1e-5
     )
@@ -618,8 +653,8 @@ def main():
     )
     print("CSV written:", grid_path, summary_path)
 
-    if "--refine" in sys.argv:
-        print("\\n========== TIGHT PHASE CONVERGENCE OF MAX-WINDING TRAJECTORIES ==========")
+    if args.refine:
+        print("\n========== TIGHT PHASE CONVERGENCE OF MAX-WINDING TRAJECTORIES ==========")
         fields = (
             "tau_H_zero", "N_H_zero", "x_H_zero", "V_H_zero_GeV4",
             "radiation_H_zero", "h_dot_H_zero", "tau_final",
@@ -627,7 +662,7 @@ def main():
         tight_rtol = np.full(6, 5e-14)
         tight_atol = np.full(6, 1e-15)
 
-        for g4 in G4_VALUES:
+        for g4 in selected_g4:
             coarse = max(
                 (row for row in rows if row["g4"] == g4),
                 key=lambda row: abs(row["net_coordinate_turns"]),
@@ -682,6 +717,7 @@ def main():
             "Reflection audit failed after refinement: "
             f"{pair_count} pairs, discrepancies={reflection_errors}"
         )
+
 
 if __name__ == "__main__":
     main()

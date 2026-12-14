@@ -19,10 +19,25 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: issue11-phase-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   phase-endpoint-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - g4: '1e-8'
+            label: 'g4-1e-8'
+          - g4: 'sqrt1e-15'
+            label: 'g4-sqrt1e-15'
+          - g4: '1e-7'
+            label: 'g4-1e-7'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,15 +49,17 @@ jobs:
           pip install -r requirements.txt
       - name: Prepare a fresh output directory
         run: mkdir -p "$RUNNER_TEMP/issue11-phase"
-      - name: Run 144-trajectory contraction-phase scan and refinement
+      - name: Run 48 trajectories and max-winding refinement for one gauge coupling
         env:
           ISSUE11_OUTPUT_DIR: ${{ runner.temp }}/issue11-phase
-        run: python research/radion_wilson_turnaround_extended_velocity_grid_2026-12-13.py --refine
-      - name: Upload full trajectory grid and circular-phase summary
+        run: >-
+          python research/radion_wilson_turnaround_extended_velocity_grid_2026-12-13.py
+          --g4 "${{ matrix.g4 }}" --refine
+      - name: Upload trajectory checkpoint and circular-phase summary
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: issue11-contraction-phase-endpoint-scan
+          name: issue11-contraction-phase-${{ matrix.label }}
           path: |
             ${{ runner.temp }}/issue11-phase/*.csv
-          if-no-files-found: ignore
+          if-no-files-found: error
