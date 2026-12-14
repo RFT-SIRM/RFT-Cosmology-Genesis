@@ -1,5 +1,6 @@
 import Mathlib
 import CosmologyGenesis.SpectralScaling
+import CosmologyGenesis.HigherMoments
 
 open Filter
 open CosmologyGenesis

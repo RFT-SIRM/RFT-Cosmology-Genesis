@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/RFT-SIRM/RFT-Cosmology-Genesis/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/RFT-SIRM/RFT-Cosmology-Genesis/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat&logo=python&logoColor=white)](https://www.python.org/)
-[![Lean 4](https://img.shields.io/badge/Lean_4-Scalar_theorem-3ee290?style=flat)](formalization/lean/CosmologyGenesis.lean)
+[![Lean 4](https://img.shields.io/badge/Lean_4-Kernel_checked-3ee290?style=flat)](formalization/lean/CosmologyGenesis.lean)
 [![Research](https://img.shields.io/badge/Research-Exploratory-2563eb?style=flat)](RESEARCH_STATUS.md)
 [![License](https://img.shields.io/badge/License-Apache_2.0-yellow?style=flat)](LICENSE)
 
@@ -32,7 +32,7 @@
 | Track | What is in this repository | Current evidence |
 |---|---|---|
 | Exact H⁴ input | An SU(2) trace-defect theorem upstream and an independent scalar invariant formalization here | Exact formula and scalar finite-level remainder/convergence are Lean-checked in their respective projects |
-| Higher moments | Normalized H⁶/H⁸ diagnostics and H¹⁰ proof-lineage notes | H⁶/H⁸ formulas are implemented and regression-tested; proof boundaries are documented |
+| Higher moments | Lean-normalized SU(2) H⁶/H⁸/H¹⁰/H¹² trace-defect sequences | Exact normalized decompositions and limits are kernel-checked from levels 3, 3, 5, and 3; the H⁶/H⁸ level-2-to-3 bridges remain external exact certificates |
 | RFT Pass-1 cosmology | A reduced background and acoustic-scale calculation using a phenomenological photon-sector ansatz | Software model and regression tests; no physical derivation of the coupling |
 | Planck/CAMB diagnostics | A separate fixed-zero-CDM experiment with native Planck low-ℓ TT/EE, Plik-lite TTTEEE, and lensing | Conditional numerical scans and likelihood-domain diagnostics; no valid free six-parameter zero-CDM minimum |
 
@@ -73,7 +73,7 @@ In particular, at θ = π/2,
 ```math
 I_\infty=-\frac{8}{9}.
 ```
-The scalar formula, exact remainder, decomposition, and convergence are formalized in [CosmologyGenesis.lean](formalization/lean/CosmologyGenesis.lean). The local Lean project does not import the upstream SU(2) operator development; the two formalizations are linked by the stated normalization, not by a shared Lean dependency.
+The H⁴ scalar formula, exact remainder, decomposition, and convergence are formalized in [CosmologyGenesis.lean](formalization/lean/CosmologyGenesis.lean). The Lean package also pins [Evgeny's Theorem](https://github.com/RFT-SIRM/Evgeny-Theorem) at commit `3d998040849946e256611524d5b4245c28235d3f` and imports its higher-moment recurrence proofs. The upstream graph/operator construction is reused rather than copied. The local H⁴ scalar proof remains separately stated; this PR does not claim a new operator-to-scalar bridge.
 
 ### Pass-1 phenomenological coupling
 
@@ -86,9 +86,9 @@ This is a **phenomenological ansatz**, not a derived interaction law. The parame
 
 ### Higher spectral moments
 
-The H⁶ and H⁸ normalized formulas, exact limits, and finite-level remainders are implemented in [src/spectral_moments.py](src/spectral_moments.py). Their all-level recurrence theorems and exceptional finite base-transition certificates have distinct proof status; the combined formulas are not described as single Lean-kernel theorems.
+The Lean module [HigherMoments.lean](formalization/lean/CosmologyGenesis/HigherMoments.lean) imports the upstream SU(2) recurrences and proves exact normalized decompositions and limits for H⁶, H⁸, H¹⁰, and H¹². The local sequences start at levels 3, 3, 5, and 3 respectively. For H⁶/H⁸, the source recurrences begin at level 3; the exceptional `2 → 3` transitions remain exact symbolic certificates outside the Lean kernel. H¹⁰ uses the unconditional upstream recurrence (valid for `m ≥ 4`) and starts this local normalized sequence at level 5. H¹² includes the upstream finite `3 → 4` bridge. The H⁶/H⁸ finite-level implementations remain available in [src/spectral_moments.py](src/spectral_moments.py).
 
-The H¹⁰ recurrence in Evgeny's Theorem is Lean-proved upstream, but its exact coefficient remains a finite trace expression rather than an expanded trigonometric polynomial. Phi-Genesis contains a **different scalar signed Z₂** H¹⁰ programme; it is not the same operator as the noncommutative SU(2) moments and is not coupled into this cosmology model.
+The H¹⁰ and H¹² correction coefficients retain their exact finite trace-expression form; no expanded trigonometric polynomial is asserted. Phi-Genesis studies a different signed-graph operator and is not interchangeable with the noncommutative SU(2) operator used here.
 
 Full formulas, normalization conventions, and proof boundaries are collected in the [Spectral Moment Dossier](SPECTRAL_MOMENT_DOSSIER.md).
 
@@ -99,7 +99,7 @@ Full formulas, normalization conventions, and proof boundaries are collected in 
 | H⁴ invariant and Pass-1 coupling | [src/model.py](src/model.py) | Exact scalar invariant and phenomenological factor |
 | Background cosmology | [src/cosmology.py](src/cosmology.py) | Expansion history, sound horizon, comoving distance, acoustic scale, and a scaled peak-position proxy |
 | H⁶/H⁸ diagnostics | [src/spectral_moments.py](src/spectral_moments.py) | Normalized finite-level formulas, limits, and remainders |
-| Scalar Lean formalization | [formalization/lean/CosmologyGenesis.lean](formalization/lean/CosmologyGenesis.lean) | H⁴ scalar identity, remainder, decomposition, and convergence |
+| Lean spectral formalization | [CosmologyGenesis.lean](formalization/lean/CosmologyGenesis.lean), [HigherMoments.lean](formalization/lean/CosmologyGenesis/HigherMoments.lean), [SpectralScaling.lean](formalization/lean/CosmologyGenesis/SpectralScaling.lean) | H⁴ scalar invariant; normalized H⁶/H⁸/H¹⁰/H¹² limits |
 | Python regression suite | [tests/](tests/) | Invariant, spectral-moment, and reduced-background checks |
 
 The background calculator is not a full Boltzmann solver. It does not calculate recombination perturbations, diffusion damping, or the full TT/TE/EE spectra.
@@ -221,7 +221,7 @@ From the repository root:
     pip install -r requirements.txt
     python -m pytest -q
 
-The recorded local baseline is **58 passed**. The [GitHub Actions CI workflow](https://github.com/RFT-SIRM/RFT-Cosmology-Genesis/actions/workflows/ci.yml) runs the Python test suite. The separate Lean workflow builds the scalar H⁴ formalization when Lean sources or its workflow change.
+The [GitHub Actions CI workflow](https://github.com/RFT-SIRM/RFT-Cosmology-Genesis/actions/workflows/ci.yml) runs the Python regression suite. The separate [Lean formalization workflow](https://github.com/RFT-SIRM/RFT-Cosmology-Genesis/actions/workflows/lean-formalization.yml) builds the full `CosmologyGenesis` library, including the higher-moment modules, on pull requests that change Lean sources and on pushes to `main`.
 
 ### Scope of the external Planck/CAMB experiment
 
@@ -248,7 +248,7 @@ Only the following two repositories are directly relevant to the mathematical li
 - **[Evgeny's Theorem](https://github.com/RFT-SIRM/Evgeny-Theorem)** — upstream noncommutative SU(2) trace-defect theorems, including the exact H⁴ input and higher-moment recurrences.
 - **[Phi-Genesis](https://github.com/RFT-SIRM/Phi-Genesis)** — a separate Sierpiński-graph spectral project, including a scalar signed Z₂ H¹⁰ programme. Its operator and proof status must not be conflated with the SU(2) moments or with this cosmology model.
 
-These are **research-lineage references, not software dependencies** of the Python or Lean projects in this repository. The QPU architecture and invariant-battery projects are not dependencies or mathematical inputs to this cosmology codebase and are intentionally not listed as related repositories.
+Evgeny's Theorem is a pinned Lean dependency of the formalization package. Phi-Genesis remains a separate signed-graph research line and is not a dependency or mathematical input to this SU(2) formalization. The QPU architecture and invariant-battery projects are not dependencies or mathematical inputs to this cosmology codebase and are intentionally not listed as related repositories.
 
 ## Authorship and correspondence
 

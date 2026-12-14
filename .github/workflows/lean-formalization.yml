@@ -8,10 +8,6 @@ on:
   push:
     branches:
       - main
-      - "formalization/**"
-    paths:
-      - "formalization/lean/**"
-      - ".github/workflows/lean-formalization.yml"
 
 jobs:
   build:
