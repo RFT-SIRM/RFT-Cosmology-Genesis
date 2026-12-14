@@ -57,7 +57,7 @@ theorem normalizedH6_exact (n : ℕ) (θ : ℝ) :
     exact h6_raw_recurrence m hm θ
   simpa [normalizedH6, normalizedH6Limit, normalizedH6Correction] using
     affineRecurrence_normalizedStateCount
-      h6TraceDefect 3 (h6Correction θ) hrec n
+      (fun m => h6TraceDefect m θ) 3 (h6Correction θ) hrec n
 
 theorem normalizedH6_tendsto (θ : ℝ) :
     Tendsto (fun n : ℕ => normalizedH6 n θ) atTop
@@ -68,7 +68,7 @@ theorem normalizedH6_tendsto (θ : ℝ) :
     exact h6_raw_recurrence m hm θ
   simpa [normalizedH6, normalizedH6Limit] using
     affineRecurrence_normalizedStateCount_tendsto
-      h6TraceDefect 3 (h6Correction θ) hrec
+      (fun m => h6TraceDefect m θ) 3 (h6Correction θ) hrec
 
 /-! H8 inherits its level-three affine recurrence from the upstream glue
 transport. The exact correction remains the upstream finite trace expression. -/
@@ -105,7 +105,7 @@ theorem normalizedH8_exact (n : ℕ) (θ : ℝ) :
     exact h8_raw_recurrence m hm θ
   simpa [normalizedH8, normalizedH8Limit, normalizedH8Correction] using
     affineRecurrence_normalizedStateCount
-      h8TraceDefect 3 (h8Correction θ) hrec n
+      (fun m => h8TraceDefect m θ) 3 (h8Correction θ) hrec n
 
 theorem normalizedH8_tendsto (θ : ℝ) :
     Tendsto (fun n : ℕ => normalizedH8 n θ) atTop
@@ -116,7 +116,7 @@ theorem normalizedH8_tendsto (θ : ℝ) :
     exact h8_raw_recurrence m hm θ
   simpa [normalizedH8, normalizedH8Limit] using
     affineRecurrence_normalizedStateCount_tendsto
-      h8TraceDefect 3 (h8Correction θ) hrec
+      (fun m => h8TraceDefect m θ) 3 (h8Correction θ) hrec
 
 /-! H10 starts at level five. The upstream radius-four transport gives the
 unconditional affine form from that level onward. -/
@@ -153,7 +153,7 @@ theorem normalizedH10_exact (n : ℕ) (θ : ℝ) :
     exact h10_raw_recurrence m hm θ
   simpa [normalizedH10, normalizedH10Limit, normalizedH10Correction] using
     affineRecurrence_normalizedStateCount
-      h10TraceDefect 5 (h10Correction θ) hrec n
+      (fun m => h10TraceDefect m θ) 5 (h10Correction θ) hrec n
 
 theorem normalizedH10_tendsto (θ : ℝ) :
     Tendsto (fun n : ℕ => normalizedH10 n θ) atTop
@@ -164,7 +164,7 @@ theorem normalizedH10_tendsto (θ : ℝ) :
     exact h10_raw_recurrence m hm θ
   simpa [normalizedH10, normalizedH10Limit] using
     affineRecurrence_normalizedStateCount_tendsto
-      h10TraceDefect 5 (h10Correction θ) hrec
+      (fun m => h10TraceDefect m θ) 5 (h10Correction θ) hrec
 
 /-! H12 includes its finite level-three-to-four bridge in upstream Lean. -/
 
@@ -200,7 +200,7 @@ theorem normalizedH12_exact (n : ℕ) (θ : ℝ) :
     exact h12_raw_recurrence m hm θ
   simpa [normalizedH12, normalizedH12Limit, normalizedH12Correction] using
     affineRecurrence_normalizedStateCount
-      h12TraceDefect 3 (h12Correction θ) hrec n
+      (fun m => h12TraceDefect m θ) 3 (h12Correction θ) hrec n
 
 theorem normalizedH12_tendsto (θ : ℝ) :
     Tendsto (fun n : ℕ => normalizedH12 n θ) atTop
@@ -211,6 +211,6 @@ theorem normalizedH12_tendsto (θ : ℝ) :
     exact h12_raw_recurrence m hm θ
   simpa [normalizedH12, normalizedH12Limit] using
     affineRecurrence_normalizedStateCount_tendsto
-      h12TraceDefect 3 (h12Correction θ) hrec
+      (fun m => h12TraceDefect m θ) 3 (h12Correction θ) hrec
 
 end CosmologyGenesis
