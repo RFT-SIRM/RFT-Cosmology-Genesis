@@ -135,7 +135,7 @@ theorem affineRecurrence_normalizedStateCount_tendsto
   have hpowShift :
       Tendsto (fun n : ℕ => (3 : ℝ) ^ (m₀ + n + 1)) atTop atTop := by
     have hconst : 0 < (3 : ℝ) ^ (m₀ + 1) := by positivity
-    have h := hpow.const_mul_atTop hconst
+    have h := Tendsto.atTop_mul_const hconst hpow
     have hindex : ∀ n : ℕ, m₀ + n + 1 = n + (m₀ + 1) := by
       intro n
       omega
