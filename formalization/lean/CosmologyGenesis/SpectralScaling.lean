@@ -117,4 +117,50 @@ theorem h4_affineNormalizedCorrection_eq (θ : ℝ) :
   simp [affineNormalizedCorrection, h4TraceDefect]
   <;> ring
 
+
+/-- Any real affine refinement recurrence has an exact normalized limit.
+The finite-level error is the fixed correction coefficient divided by the
+SU(2) state count 3^(m₀+n+1)+3. -/
+theorem affineRecurrence_normalizedStateCount_tendsto
+    (D : ℕ → ℝ) (m₀ : ℕ) (C : ℝ)
+    (hD : ∀ m, m₀ ≤ m → D (m + 1) = 3 * D m + C) :
+    Tendsto
+      (fun n : ℕ => D (m₀ + n) / ((3 : ℝ) ^ (m₀ + n + 1) + 3))
+      atTop (nhds (affineNormalizedLimit m₀ (D m₀) C)) := by
+  have hpow : Tendsto (fun n : ℕ => (3 : ℝ) ^ n) atTop atTop :=
+    tendsto_pow_atTop_atTop_of_one_lt (by norm_num : (1 : ℝ) < 3)
+  have hpowShift :
+      Tendsto (fun n : ℕ => (3 : ℝ) ^ (m₀ + n + 1)) atTop atTop := by
+    have hconst : 0 < (3 : ℝ) ^ (m₀ + 1) := by positivity
+    have h := hpow.const_mul_atTop hconst
+    have hindex : ∀ n : ℕ, m₀ + n + 1 = n + (m₀ + 1) := by
+      intro n
+      omega
+    simpa only [hindex, pow_add] using h
+  have hden : Tendsto
+      (fun n : ℕ => (3 : ℝ) ^ (m₀ + n + 1) + 3) atTop atTop :=
+    tendsto_atTop_add_const_right _ 3 hpowShift
+  have hrem : Tendsto
+      (fun n : ℕ =>
+        affineNormalizedCorrection m₀ (D m₀) C /
+          ((3 : ℝ) ^ (m₀ + n + 1) + 3))
+      atTop (nhds 0) := by
+    simpa [div_eq_mul_inv, mul_comm] using
+      (tendsto_const_nhds
+        (x := affineNormalizedCorrection m₀ (D m₀) C)).mul
+        (tendsto_inv_atTop_zero.comp hden)
+  have hdecomp :
+      (fun n : ℕ =>
+        D (m₀ + n) / ((3 : ℝ) ^ (m₀ + n + 1) + 3)) =
+      (fun n : ℕ =>
+        affineNormalizedLimit m₀ (D m₀) C +
+          affineNormalizedCorrection m₀ (D m₀) C /
+            ((3 : ℝ) ^ (m₀ + n + 1) + 3)) := by
+    funext n
+    exact affineRecurrence_normalizedStateCount D m₀ C hD n
+  rw [hdecomp]
+  simpa using
+    (tendsto_const_nhds
+      (x := affineNormalizedLimit m₀ (D m₀) C)).add hrem
+
 end CosmologyGenesis
