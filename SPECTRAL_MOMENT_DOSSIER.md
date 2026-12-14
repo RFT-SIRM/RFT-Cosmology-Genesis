@@ -39,7 +39,7 @@ I_\infty(\theta)=-\frac{16}{9}\sin^2(\theta/2),
 I_m-I_\infty
 =-\frac{32}{9(3^m+1)}\sin^2(\theta/2).
 ```
-Cosmology-Genesis has its own Lean definition of this scalar formula and machine-checks the remainder, decomposition, and convergence. It does **not** import the upstream Evgeny-Theorem Lean package or re-prove the construction of the full SU(2) graph operator. The source theorem and the local scalar formalization are therefore linked, but remain separate Lean projects.
+Cosmology-Genesis pins Evgeny-Theorem at commit `3d998040849946e256611524d5b4245c28235d3f` and imports its higher-moment recurrence modules. The local H⁴ scalar definition, remainder, decomposition, and convergence remain explicit in this repository. The upstream graph/operator construction is reused through the dependency rather than copied or re-proved here; the local scalar H⁴ proof remains separately stated.
 
 Sources: [Evgeny's theorem statement](https://github.com/RFT-SIRM/Evgeny-Theorem/blob/main/THEOREM.md), [upstream Lean proof guide](https://github.com/RFT-SIRM/Evgeny-Theorem/blob/main/formalization/README.md), [local Lean file](formalization/lean/CosmologyGenesis.lean).
 
@@ -119,9 +119,9 @@ and
 J_m^{(8)}-J_\infty^{(8)}
 =-\frac{D_2^{(8)}+5C_8}{9N_m}.
 ```
-**Proof boundary.** The all-level recurrences are Lean theorems. The exceptional finite H⁶/H⁸ base transitions are exact symbolic certificates outside the Lean kernel. The combined formulas and normalized limits are consequences of those two pieces; they are not being described as single Lean-kernel theorems.
+**Proof boundary.** The all-level H⁶/H⁸ recurrences are upstream Lean theorems for `m ≥ 3`. This repository additionally proves the normalized exact decompositions and limits for the real parts of the corresponding operator defects starting at level 3. The exceptional finite H⁶/H⁸ transitions `2 → 3` remain exact symbolic certificates outside the Lean kernel; this repository does not claim a kernel proof of those two finite transitions.
 
-The Python module [src/spectral_moments.py](src/spectral_moments.py) implements the H⁶/H⁸ finite-level formulas, normalized limits, and exact remainder expressions. Its regression tests compare the finite-level outputs with the independent upstream trace table at levels 2–4 and θ = π/2.
+The Lean module [HigherMoments.lean](formalization/lean/CosmologyGenesis/HigherMoments.lean) proves exact normalized decompositions and limits from level 3 for H⁶/H⁸. The Python module [src/spectral_moments.py](src/spectral_moments.py) independently implements their finite-level formulas and exact remainders; its regression tests compare outputs with the upstream trace table at levels 2–4 and θ = π/2.
 
 ## 4. H¹⁰ in Evgeny's Theorem: unconditional recurrence, unexpanded coefficient
 
@@ -151,11 +151,24 @@ J_m^{(10)}-J_\infty^{(10)}
 =-\frac{D_5^{(10)}+122C_{10}^{(5)}}{243N_m},
 \qquad m\geq5.
 ```
-The source theorem is unconditional in Lean. The coefficient's current trace-expression form is a presentation and simplification boundary, not an extra hypothesis in the recurrence. This repository deliberately does not duplicate an artificial H¹⁰ trigonometric polynomial or pretend that the coefficient has already been expanded.
+The source recurrence is unconditional in Lean for `m ≥ 4`. The local normalized sequence in `HigherMoments.lean` is anchored at level 5 and has an exact decomposition and limit from that level. The coefficient's current trace-expression form is a presentation and simplification boundary, not an extra hypothesis in the recurrence; this repository does not replace it with a numerical fit or an unsupported expanded polynomial.
 
 Sources: [H¹⁰ source map and status](https://github.com/RFT-SIRM/Evgeny-Theorem/blob/main/docs/HIGHER_MOMENTS.md), [FinalClosed10.lean](https://github.com/RFT-SIRM/Evgeny-Theorem/blob/main/formalization/EvgenyTheorem/FinalClosed10.lean), [GlueTrace10.lean](https://github.com/RFT-SIRM/Evgeny-Theorem/blob/main/formalization/EvgenyTheorem/GlueTrace10.lean).
 
-## 5. Phi-Genesis H¹⁰: a different operator and a status discrepancy to preserve
+## 5. H¹²: unconditional recurrence including the finite base bridge
+
+The upstream Lean development proves
+
+```math
+D_{m+1}^{(12)}=3D_m^{(12)}+C_{12},\qquad m\geq3,
+```
+
+with the explicit `3 → 4` bridge in `defectO12_num_finite_base_bridge_level3` and an unconditional affine closed form in `defectO12_num_affine_closed_form_from_level3_unconditional`.
+
+This repository imports that recurrence and proves the exact normalized decomposition and limit for the real-valued sequence starting at level 3. The correction coefficient remains the exact upstream finite trace expression; no expanded trigonometric polynomial is asserted here.
+
+Source: [FinalClosed12.lean](https://github.com/RFT-SIRM/Evgeny-Theorem/blob/3d998040849946e256611524d5b4245c28235d3f/formalization/EvgenyTheorem/FinalClosed12.lean).
+## 6. Phi-Genesis H¹⁰: a different operator and a status discrepancy to preserve
 
 Phi-Genesis contains a separate scalar signed-graph calculation. Its signed Laplacian is
 
@@ -242,7 +255,7 @@ This follows because L ⊗ I₂ is two identical copies of the scalar operator. 
 
 Sources: [3 November H¹⁰ follow-up](https://github.com/RFT-SIRM/Phi-Genesis/blob/main/computational/higher_moments_z2/FOLLOWUP_2026-11-03.md), [4 November all-level checkpoint](https://github.com/RFT-SIRM/Phi-Genesis/blob/main/computational/higher_moments_z2/H10_ALL_LEVEL_CHECKPOINT_2026-11-04.md), [Phi-Genesis H¹⁰ implementation](https://github.com/RFT-SIRM/Phi-Genesis/blob/main/phi_genesis/higher_moments_z2.py), [public signed-Z₂ H¹⁰ status](https://github.com/RFT-SIRM/Phi-Genesis/blob/main/docs/higher-moments-z2.md).
 
-## 6. Phi-Genesis Schur line: related spectrum, not a moment theorem
+## 7. Phi-Genesis Schur line: related spectrum, not a moment theorem
 
 Phi-Genesis also has a distinct Schur-complement programme for the bottom of a Sierpiński signless Laplacian. Its Lean proofs establish the signed/signless gauge relation, a global eigenvalue lower bound of 1, a bootstrap interval, uniqueness of the selected A1 root in that interval for levels N ≥ 6, and convergence of the least eigenvalues into the interval.
 
@@ -250,14 +263,14 @@ The reported value near 1.3091289202808134218886…, the approximately 0.4939504
 
 Sources: [Schur proof map](https://github.com/RFT-SIRM/Phi-Genesis/blob/main/computational/spectral_gap_theta_2pi/PROOF_MAP.md), [high-precision recursion record](https://github.com/RFT-SIRM/Phi-Genesis/blob/main/computational/spectral_gap_theta_2pi/HIGH_PRECISION_2026-11-06.md).
 
-## 7. What enters cosmology now—and what does not
+## 8. What enters cosmology now—and what does not
 
 The current Pass-1 model uses only the normalized H⁴ invariant:
 
 ```math
 q_m=1+\epsilon I_m.
 ```
-The H⁶/H⁸ normalized diagnostics are now available as reproducible mathematical outputs, and the H¹⁰ normalized limit has an exact trace-expression representation. They are **not** additional terms in qₘ. No coefficients ε₆, ε₈, ε₁₀ are introduced.
+Lean now proves normalized limits for the SU(2) H⁶/H⁸/H¹⁰/H¹² sequences from source-valid local starting levels 3, 3, 5, and 3. The correction coefficients remain exact finite trace expressions where applicable. These results are **not** additional terms in qₘ. No coefficients ε₆, ε₈, ε₁₀, or ε₁₂ are introduced.
 
 A physical extension would need to derive, rather than assume:
 
