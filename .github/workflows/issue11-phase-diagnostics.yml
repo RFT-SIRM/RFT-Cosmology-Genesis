@@ -1,0 +1,45 @@
+name: Issue 11 Wilson-line phase endpoint diagnostics
+
+on:
+  pull_request:
+    paths:
+      - 'research/radion_wilson_turnaround_extended_velocity_grid_2026-12-13.py'
+      - 'research/radion_wilson_cosmic_time_continuation_2026-12-13.py'
+      - 'research/radion_wilson_twofield_nonlinear_2026-12-13.py'
+      - '.github/workflows/issue11-phase-diagnostics.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'research/radion_wilson_turnaround_extended_velocity_grid_2026-12-13.py'
+      - 'research/radion_wilson_cosmic_time_continuation_2026-12-13.py'
+      - 'research/radion_wilson_twofield_nonlinear_2026-12-13.py'
+      - '.github/workflows/issue11-phase-diagnostics.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  phase-endpoint-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install numerical dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run 144-trajectory contraction-phase scan and refinement
+        run: python research/radion_wilson_turnaround_extended_velocity_grid_2026-12-13.py --refine
+      - name: Upload full trajectory grid and circular-phase summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: issue11-contraction-phase-endpoint-scan
+          path: |
+            research/data/radion_wilson_turnaround_extended_velocity_grid_2026-12-13.csv
+            research/data/radion_wilson_turnaround_extended_velocity_summary_2026-12-13.csv
+          if-no-files-found: error

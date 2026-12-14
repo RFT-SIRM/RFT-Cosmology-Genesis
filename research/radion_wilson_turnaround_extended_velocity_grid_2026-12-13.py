@@ -200,6 +200,20 @@ def integrate_case(g4, delta, speed, rtol=RTOL, atol=ATOL, max_step=MAX_STEP):
     radiation_h, _, data_h = unpack(state_h, g4)
     hdot_h = cosmic.cosmic_rhs(tau_h, unpack(state_h, g4)[1], g4)[5]
 
+    if len(result.t_events[4]) != 1:
+        raise ArithmeticError("The h=-0.1 endpoint event was not recorded exactly once.")
+    tau_final = float(result.t_events[4][0])
+    state_final = np.asarray(result.y_events[4][0], dtype=float)
+    radiation_final, _, data_final = unpack(state_final, g4)
+
+    theta_initial = math.pi + float(delta)
+    theta_h_zero = float(state_h[1])
+    theta_final = float(state_final[1])
+    theta_h_zero_wrapped = wrap_angle(theta_h_zero)
+    theta_final_wrapped = wrap_angle(theta_final)
+    phase_error_pi_h_zero = wrap_angle(theta_h_zero - math.pi)
+    phase_error_pi_final = wrap_angle(theta_final - math.pi)
+
     max_friedmann = 0.0
     max_continuity_rel = 0.0
     min_radiation = float("inf")
@@ -262,12 +276,40 @@ def integrate_case(g4, delta, speed, rtol=RTOL, atol=ATOL, max_step=MAX_STEP):
         "minimum_radiation": float(min_radiation),
         "maximum_Friedmann_residual": float(max_friedmann),
         "maximum_relative_radiation_continuity_residual": float(max_continuity_rel),
-        "h_final": float(result.y[4, -1]),
-        "tau_final": float(result.t[-1]),
+        "theta_H_zero_unwrapped": theta_h_zero,
+        "theta_H_zero_wrapped": theta_h_zero_wrapped,
+        "phase_error_pi_H_zero": phase_error_pi_h_zero,
+        "theta_final_unwrapped": theta_final,
+        "theta_final_wrapped": theta_final_wrapped,
+        "phase_error_pi_final": phase_error_pi_final,
+        "net_coordinate_turns": (theta_final - theta_initial) / (2.0 * math.pi),
+        "N_final": float(state_final[5]),
+        "x_final": float(data_final["x"]),
+        "radiation_final": float(radiation_final),
+        "final_Z": float(data_final["Z"]),
+        "h_final": float(state_final[4]),
+        "tau_final": tau_final,
         "solver_steps": int(len(result.t)),
         "solver_function_evaluations": int(result.nfev),
         "termination": termination,
     }
+
+
+def wrap_angle(angle):
+    """Wrap an angle to [-pi, pi] without discarding unwrapped trajectory data."""
+    return math.atan2(math.sin(float(angle)), math.cos(float(angle)))
+
+
+def circular_statistics(angles):
+    values = np.asarray(angles, dtype=float)
+    if values.size == 0 or not np.all(np.isfinite(values)):
+        raise ValueError("Circular statistics require finite, non-empty angles.")
+    c = float(np.mean(np.cos(values)))
+    s = float(np.mean(np.sin(values)))
+    resultant = math.hypot(c, s)
+    mean_angle = math.atan2(s, c)
+    circular_spread = math.sqrt(-2.0 * math.log(max(resultant, 1e-300)))
+    return resultant, mean_angle, circular_spread
 
 
 def relative_difference(a, b):
@@ -289,6 +331,8 @@ def reflection_audit(rows):
         "radiation_H_zero", "h_dot_H_zero", "tau_final",
     )
     maxima = {field: 0.0 for field in fields}
+    maxima["theta_H_zero_reflection_residual_rad"] = 0.0
+    maxima["theta_final_reflection_residual_rad"] = 0.0
     pairs = set()
 
     for row in rows:
@@ -314,6 +358,18 @@ def reflection_audit(rows):
             maxima[field] = max(
                 maxima[field], relative_difference(row[field], mate[field])
             )
+        maxima["theta_H_zero_reflection_residual_rad"] = max(
+            maxima["theta_H_zero_reflection_residual_rad"],
+            abs(wrap_angle(
+                row["theta_H_zero_wrapped"] + mate["theta_H_zero_wrapped"]
+            )),
+        )
+        maxima["theta_final_reflection_residual_rad"] = max(
+            maxima["theta_final_reflection_residual_rad"],
+            abs(wrap_angle(
+                row["theta_final_wrapped"] + mate["theta_final_wrapped"]
+            )),
+        )
 
     if len(pairs) != 72 or max(maxima.values()) > 1e-7:
         raise ArithmeticError(f"Reflection audit failed: {len(pairs)} pairs, {maxima}")
@@ -336,9 +392,30 @@ def summarize(rows):
         group = [row for row in rows if row["g4"] == g4]
         if len(group) != 48:
             raise ArithmeticError(f"Expected 48 rows for g4={g4}, got {len(group)}")
+        h0_resultant, h0_mean, h0_spread = circular_statistics(
+            [row["theta_H_zero_wrapped"] for row in group]
+        )
+        final_resultant, final_mean, final_spread = circular_statistics(
+            [row["theta_final_wrapped"] for row in group]
+        )
+        final_errors = [abs(row["phase_error_pi_final"]) for row in group]
+        final_turns = [abs(row["net_coordinate_turns"]) for row in group]
+
         output.append({
             "g4": g4,
             "trajectories": len(group),
+            "H_zero_phase_resultant": h0_resultant,
+            "H_zero_mean_phase_wrapped": h0_mean,
+            "H_zero_circular_spread_rad": h0_spread,
+            "final_phase_resultant": final_resultant,
+            "final_mean_phase_wrapped": final_mean,
+            "final_circular_spread_rad": final_spread,
+            "final_phase_error_pi_max_rad": max(final_errors),
+            "final_phase_error_pi_median_rad": float(np.median(final_errors)),
+            "final_phase_within_pi_over_4": sum(e <= math.pi / 4 for e in final_errors),
+            "final_phase_within_pi_over_2": sum(e <= math.pi / 2 for e in final_errors),
+            "absolute_net_turns_max": max(final_turns),
+            "absolute_net_turns_median": float(np.median(final_turns)),
             "H_zero_crossings": sum(math.isfinite(row["tau_H_zero"]) for row in group),
             "positive_radiation_at_H_zero": sum(row["radiation_H_zero"] > 0 for row in group),
             "terminated_at_h_minus_0.1": sum(row["termination"] == "h_minus_0.1" for row in group),
@@ -387,10 +464,6 @@ def main():
         rows,
     )
     write_csv(
-        Path("research/data/radion_wilson_turnaround_extended_velocity_grid_2026-12-13.csv"),
-        rows,
-    )
-    write_csv(
         Path("research/data/radion_wilson_turnaround_extended_velocity_summary_2026-12-13.csv"),
         summaries,
     )
@@ -407,6 +480,26 @@ def main():
         r["maximum_relative_radiation_continuity_residual"] for r in rows
     ))
     print("minimum radiation:", min(r["minimum_radiation"] for r in rows))
+    print("\n========== PHASE DISTRIBUTION: TURNAROUND VS CONTRACTION END ==========")
+    for label, field in (
+        ("H=0", "theta_H_zero_wrapped"),
+        ("h=-0.1", "theta_final_wrapped"),
+    ):
+        resultant, mean_angle, spread = circular_statistics(
+            [row[field] for row in rows]
+        )
+        distances = [abs(row["phase_error_pi_" + ("H_zero" if label == "H=0" else "final")]) for row in rows]
+        print(
+            f"{label}: resultant={resultant:.9e}, mean={mean_angle:+.9f} rad, "
+            f"circular_spread={spread:.9f} rad, "
+            f"within pi/4 of pi={sum(x <= math.pi/4 for x in distances)}/{len(rows)}, "
+            f"within pi/2 of pi={sum(x <= math.pi/2 for x in distances)}/{len(rows)}, "
+            f"max distance from pi={max(distances):.9f} rad"
+        )
+    print(
+        "maximum absolute net coordinate turns:",
+        max(abs(row["net_coordinate_turns"]) for row in rows),
+    )
 
     if "--refine" in sys.argv:
         print("\n========== TIGHT EXTREME-VELOCITY CONVERGENCE ==========")
@@ -431,8 +524,17 @@ def main():
                 field: relative_difference(coarse[field], tight[field])
                 for field in fields
             }
+            angle_errors = {
+                field: abs(wrap_angle(coarse[field] - tight[field]))
+                for field in (
+                    "theta_H_zero_wrapped",
+                    "theta_final_wrapped",
+                    "phase_error_pi_final",
+                )
+            }
             print(f"g4={g4:.8e} max relative discrepancy={max(errors.values()):.6e}")
-            print(errors)
+            print("scalar relative discrepancies:", errors)
+            print("phase absolute discrepancies (rad):", angle_errors)
 
 
 if __name__ == "__main__":
