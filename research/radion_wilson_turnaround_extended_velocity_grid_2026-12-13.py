@@ -43,6 +43,8 @@ PHASE_QUADRATURES = {
     for order in (8, 16)
 }
 PHASE_QUADRATURE_BATCH_SIZE = 256
+REFINE_PHASE_THRESHOLD = 5e-6
+REFINE_MAX_STEP = 50.0
 T_END = 1e8
 
 
@@ -421,6 +423,54 @@ def trajectory_key(g4, delta, speed):
     )
 
 
+def reflection_pair_records(rows):
+    """Return each reflected pair once, with its endpoint phase residuals."""
+    lookup = {
+        trajectory_key(
+            row["g4"], row["initial_delta_theta"], row["initial_speed_ratio"]
+        ): row
+        for row in rows
+    }
+    seen = set()
+    records = []
+
+    for row in rows:
+        delta = row["initial_delta_theta"]
+        reflected = math.atan2(math.sin(-delta), math.cos(-delta))
+        if reflected >= math.pi - 1e-12:
+            reflected = -math.pi
+        this_key = trajectory_key(
+            row["g4"], delta, row["initial_speed_ratio"]
+        )
+        mate_key = trajectory_key(
+            row["g4"], reflected, -row["initial_speed_ratio"]
+        )
+        pair_key = tuple(sorted((this_key, mate_key)))
+        if pair_key in seen:
+            continue
+        mate = lookup.get(mate_key)
+        if mate is None:
+            raise ArithmeticError(f"Missing reflection partner: {mate_key}")
+        seen.add(pair_key)
+
+        h0_residual = abs(wrap_angle(
+            row["theta_H_zero_unwrapped"] + mate["theta_H_zero_unwrapped"]
+        ))
+        final_residual = abs(wrap_angle(
+            row["theta_final_unwrapped"] + mate["theta_final_unwrapped"]
+        ))
+        records.append({
+            "pair_key": pair_key,
+            "row": row,
+            "mate": mate,
+            "h0_residual": h0_residual,
+            "final_residual": final_residual,
+            "phase_residual": max(h0_residual, final_residual),
+        })
+
+    return records
+
+
 def reflection_audit(rows):
     """Audit reflection on the H=0 and h=-0.1 event surfaces.
 
@@ -602,9 +652,171 @@ def main():
     write_csv(grid_path, rows)
     write_csv(summary_path, summaries)
 
-    # Persist the complete grid and summary before assertions so failed audits
-    # still leave all numerical evidence.
-    pair_count, reflection_errors = reflection_audit(rows)
+    # Preserve the original full-grid scan. The final audit below will use
+    # refined replacements only for pairs selected by the convergence test.
+    coarse_pair_count, coarse_reflection_errors = reflection_audit(rows)
+    print("\n========== COARSE REFLECTION AUDIT ==========")
+    print("reflection pairs:", coarse_pair_count)
+    print("coarse maximum reflection discrepancies:", coarse_reflection_errors)
+
+    audit_rows = list(rows)
+    refined_rows = []
+    refinement_path = output_dir / "radion_wilson_turnaround_phase_refinement_2026-12-14.csv"
+    row_positions = {
+        trajectory_key(
+            row["g4"], row["initial_delta_theta"], row["initial_speed_ratio"]
+        ): index
+        for index, row in enumerate(audit_rows)
+    }
+
+    if args.refine:
+        print("\n========== REFINE THE WORST REFLECTED PAIRS ==========")
+        fields = (
+            "tau_H_zero", "N_H_zero", "x_H_zero", "V_H_zero_GeV4",
+            "radiation_H_zero", "h_dot_H_zero", "tau_final",
+        )
+        tight_rtol = np.full(6, 5e-14)
+        tight_atol = np.full(6, 1e-15)
+
+        for g4 in selected_g4:
+            g4_rows = [row for row in rows if row["g4"] == g4]
+            pair_records = reflection_pair_records(g4_rows)
+            selected = {
+                record["pair_key"]: {
+                    "record": record,
+                    "reasons": ["coarse_phase_residual"]
+                    if record["phase_residual"] > REFINE_PHASE_THRESHOLD else [],
+                }
+                for record in pair_records
+                if record["phase_residual"] > REFINE_PHASE_THRESHOLD
+            }
+
+            max_winding_row = max(
+                g4_rows, key=lambda row: abs(row["net_coordinate_turns"])
+            )
+            max_winding_key = trajectory_key(
+                max_winding_row["g4"],
+                max_winding_row["initial_delta_theta"],
+                max_winding_row["initial_speed_ratio"],
+            )
+            max_winding_pair = next(
+                record for record in pair_records
+                if max_winding_key in record["pair_key"]
+            )
+            selected.setdefault(
+                max_winding_pair["pair_key"],
+                {"record": max_winding_pair, "reasons": []},
+            )
+            if "max_winding" not in selected[max_winding_pair["pair_key"]]["reasons"]:
+                selected[max_winding_pair["pair_key"]]["reasons"].append("max_winding")
+
+            selected_records = sorted(
+                selected.values(),
+                key=lambda item: item["record"]["phase_residual"],
+                reverse=True,
+            )
+            print(
+                f"g4={g4:.8e}: refining {len(selected_records)} reflected pair(s) "
+                f"out of {len(pair_records)}; "
+                f"coarse residual threshold={REFINE_PHASE_THRESHOLD:.3e} rad"
+            )
+
+            for item in selected_records:
+                record = item["record"]
+                pair_rows = (record["row"], record["mate"])
+                refined_pair = []
+
+                print(
+                    "selected pair:",
+                    f"delta={record['row']['initial_delta_theta']:+.6f},",
+                    f"speed={record['row']['initial_speed_ratio']:+.3f},",
+                    f"coarse H=0 residual={record['h0_residual']:.6e},",
+                    f"coarse final residual={record['final_residual']:.6e},",
+                    f"reasons={','.join(item['reasons'])}",
+                )
+
+                for coarse in pair_rows:
+                    tight = integrate_case(
+                        g4,
+                        float(coarse["initial_delta_theta"]),
+                        float(coarse["initial_speed_ratio"]),
+                        rtol=tight_rtol,
+                        atol=tight_atol,
+                        max_step=REFINE_MAX_STEP,
+                        phase_order=8,
+                        verify_phase_quadrature=True,
+                    )
+
+                    scalar_errors = {
+                        field: relative_difference(coarse[field], tight[field])
+                        for field in fields
+                    }
+                    phase_convergence = {
+                        "H_zero": abs(wrap_angle(
+                            coarse["theta_H_zero_unwrapped"]
+                            - tight["theta_H_zero_unwrapped"]
+                        )),
+                        "final": abs(wrap_angle(
+                            coarse["theta_final_unwrapped"]
+                            - tight["theta_final_unwrapped"]
+                        )),
+                    }
+                    quadrature_error = tight["phase_quadrature_order_discrepancy_rad"]
+
+                    print(
+                        f"  refined delta={tight['initial_delta_theta']:+.6f} "
+                        f"speed={tight['initial_speed_ratio']:+.3f} "
+                        f"turns={abs(tight['net_coordinate_turns']):.3f}"
+                    )
+                    print("  scalar relative discrepancies:", scalar_errors)
+                    print("  coarse-to-refined phase discrepancies (rad):", phase_convergence)
+                    print("  8-vs-16 point quadrature discrepancy (rad):", quadrature_error)
+
+                    if (
+                        max(phase_convergence.values()) > 1e-5
+                        or max(scalar_errors.values()) > 1e-6
+                        or quadrature_error > 1e-6
+                    ):
+                        raise ArithmeticError(
+                            "Refinement convergence failed: "
+                            f"g4={g4}, scalar={scalar_errors}, "
+                            f"phase={phase_convergence}, quadrature={quadrature_error}"
+                        )
+
+                    key = trajectory_key(
+                        tight["g4"],
+                        tight["initial_delta_theta"],
+                        tight["initial_speed_ratio"],
+                    )
+                    audit_rows[row_positions[key]] = tight
+                    refined_pair.append(tight)
+
+                    refinement_record = {
+                        **tight,
+                        "coarse_to_refined_H_zero_rad": phase_convergence["H_zero"],
+                        "coarse_to_refined_final_rad": phase_convergence["final"],
+                        "maximum_scalar_relative_discrepancy": max(scalar_errors.values()),
+                        "phase_quadrature_order_discrepancy_rad": quadrature_error,
+                        "refinement_max_step": REFINE_MAX_STEP,
+                        "refinement_reason": ",".join(item["reasons"]),
+                    }
+                    refined_rows.append(refinement_record)
+                    write_csv(refinement_path, refined_rows)
+
+                refined_h0_residual = abs(wrap_angle(
+                    refined_pair[0]["theta_H_zero_unwrapped"]
+                    + refined_pair[1]["theta_H_zero_unwrapped"]
+                ))
+                refined_final_residual = abs(wrap_angle(
+                    refined_pair[0]["theta_final_unwrapped"]
+                    + refined_pair[1]["theta_final_unwrapped"]
+                ))
+                print(
+                    "  refined pair residuals (rad):",
+                    {"H_zero": refined_h0_residual, "final": refined_final_residual},
+                )
+
+    pair_count, reflection_errors = reflection_audit(audit_rows)
     scalar_discrepancy = max(
         value for key, value in reflection_errors.items()
         if not key.endswith("_event_reflection_residual_rad")
@@ -619,102 +831,20 @@ def main():
         and phase_discrepancy <= 1e-5
     )
 
-    print("\n========== EXTENDED TURNAROUND GRID ==========")
-    print("trajectories:", len(rows))
-    print("H=0 crossings:", sum(math.isfinite(row["tau_H_zero"]) for row in rows))
-    print("positive radiation at H=0:", sum(row["radiation_H_zero"] > 0 for row in rows))
-    print("contraction to h=-0.1:", sum(row["termination"] == "h_minus_0.1" for row in rows))
+    print("\n========== FINAL REFLECTION AUDIT ==========")
+    print("trajectories:", len(audit_rows))
+    print("refined trajectories:", len(refined_rows))
     print("reflection pairs:", pair_count)
     print("maximum reflection discrepancies:", reflection_errors)
-    print("maximum Friedmann residual:", max(r["maximum_Friedmann_residual"] for r in rows))
+    print("maximum Friedmann residual:", max(r["maximum_Friedmann_residual"] for r in audit_rows))
     print("maximum relative radiation-continuity residual:", max(
-        r["maximum_relative_radiation_continuity_residual"] for r in rows
+        r["maximum_relative_radiation_continuity_residual"] for r in audit_rows
     ))
-    print("minimum radiation:", min(r["minimum_radiation"] for r in rows))
-    print("\n========== PHASE DISTRIBUTION: TURNAROUND VS CONTRACTION END ==========")
-    for label, field in (
-        ("H=0", "theta_H_zero_wrapped"),
-        ("h=-0.1", "theta_final_wrapped"),
-    ):
-        resultant, mean_angle, spread = circular_statistics(
-            [row[field] for row in rows]
-        )
-        distances = [abs(row["phase_error_pi_" + ("H_zero" if label == "H=0" else "final")]) for row in rows]
-        print(
-            f"{label}: resultant={resultant:.9e}, mean={mean_angle:+.9f} rad, "
-            f"circular_spread={spread:.9f} rad, "
-            f"within pi/4 of pi={sum(x <= math.pi/4 for x in distances)}/{len(rows)}, "
-            f"within pi/2 of pi={sum(x <= math.pi/2 for x in distances)}/{len(rows)}, "
-            f"max distance from pi={max(distances):.9f} rad"
-        )
-    print(
-        "maximum absolute net coordinate turns:",
-        max(abs(row["net_coordinate_turns"]) for row in rows),
-    )
-    print("CSV written:", grid_path, summary_path)
-
-    if args.refine:
-        print("\n========== TIGHT PHASE CONVERGENCE OF MAX-WINDING TRAJECTORIES ==========")
-        fields = (
-            "tau_H_zero", "N_H_zero", "x_H_zero", "V_H_zero_GeV4",
-            "radiation_H_zero", "h_dot_H_zero", "tau_final",
-        )
-        tight_rtol = np.full(6, 5e-14)
-        tight_atol = np.full(6, 1e-15)
-
-        for g4 in selected_g4:
-            coarse = max(
-                (row for row in rows if row["g4"] == g4),
-                key=lambda row: abs(row["net_coordinate_turns"]),
-            )
-            delta = float(coarse["initial_delta_theta"])
-            speed = float(coarse["initial_speed_ratio"])
-            tight = integrate_case(
-                g4, delta, speed,
-                rtol=tight_rtol, atol=tight_atol, max_step=50.0,
-                phase_order=8, verify_phase_quadrature=True,
-            )
-
-            scalar_errors = {
-                field: relative_difference(coarse[field], tight[field])
-                for field in fields
-            }
-            phase_convergence = {
-                "H_zero": abs(wrap_angle(
-                    coarse["theta_H_zero_unwrapped"]
-                    - tight["theta_H_zero_unwrapped"]
-                )),
-                "final": abs(wrap_angle(
-                    coarse["theta_final_unwrapped"]
-                    - tight["theta_final_unwrapped"]
-                )),
-            }
-
-            print(
-                f"g4={g4:.8e} max-winding delta={delta:+.6f} "
-                f"speed={speed:+.3f} "
-                f"turns={abs(coarse['net_coordinate_turns']):.3f}"
-            )
-            print("scalar relative discrepancies:", scalar_errors)
-            print("coarse-to-refined event-phase discrepancies (rad):", phase_convergence)
-            print(
-                "8-vs-16 point phase-quadrature discrepancy (rad):",
-                tight["phase_quadrature_order_discrepancy_rad"],
-            )
-            if (
-                max(phase_convergence.values()) > 1e-5
-                or max(scalar_errors.values()) > 1e-6
-                or tight["phase_quadrature_order_discrepancy_rad"] > 1e-6
-            ):
-                raise ArithmeticError(
-                    f"Max-winding phase convergence failed for g4={g4}: "
-                    f"scalar={scalar_errors}, phase={phase_convergence}, "
-                    f"quadrature={tight['phase_quadrature_order_discrepancy_rad']}"
-                )
+    print("minimum radiation:", min(r["minimum_radiation"] for r in audit_rows))
 
     if not reflection_audit_passed:
         raise ArithmeticError(
-            "Reflection audit failed after refinement: "
+            "Reflection audit failed after pair refinement: "
             f"{pair_count} pairs, discrepancies={reflection_errors}"
         )
 
