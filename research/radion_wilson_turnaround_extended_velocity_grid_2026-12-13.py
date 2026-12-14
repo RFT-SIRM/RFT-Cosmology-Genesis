@@ -26,9 +26,12 @@ G4_VALUES = (1e-8, math.sqrt(1e-15), 1e-7)
 DELTA_VALUES = np.linspace(-math.pi, math.pi, 8, endpoint=False)
 SPEED_VALUES = (-0.20, -0.10, -0.05, 0.05, 0.10, 0.20)
 
-RTOL = 2e-8
-ATOL = np.array([1e-10, 1e-10, 1e-12, 1e-12, 1e-12, 1e-10])
-MAX_STEP = 5000.0
+# State order is (u, theta, q, p, h, N). The unwrapped phase can make
+# O(10^6) radians of accumulated rotation, so it needs its own relative
+# tolerance; applying the background tolerance to theta is not sufficient.
+RTOL = np.array([2e-8, 1e-12, 2e-8, 2e-8, 2e-8, 2e-8])
+ATOL = np.array([1e-10, 1e-12, 1e-12, 1e-12, 1e-12, 1e-10])
+MAX_STEP = 1000.0
 T_END = 1e8
 
 
@@ -566,64 +569,113 @@ def main():
     print("CSV written:", grid_path, summary_path)
 
     if "--refine" in sys.argv:
-        print("\n========== TIGHT EXTREME-VELOCITY CONVERGENCE ==========")
+        print("\\n========== TIGHT PHASE CONVERGENCE OF MAX-WINDING REFLECTION PAIRS ==========")
+        fields = (
+            "tau_H_zero", "N_H_zero", "x_H_zero", "V_H_zero_GeV4",
+            "radiation_H_zero", "h_dot_H_zero", "tau_final",
+        )
+        tight_rtol = np.array([2e-10, 1e-13, 2e-10, 2e-10, 2e-10, 2e-10])
+        tight_atol = np.array([1e-12, 1e-14, 1e-14, 1e-14, 1e-14, 1e-12])
+        row_lookup = {
+            trajectory_key(
+                row["g4"], row["initial_delta_theta"], row["initial_speed_ratio"]
+            ): row
+            for row in rows
+        }
+
         for g4 in G4_VALUES:
-            coarse = next(
-                row for row in rows
-                if row["g4"] == g4
-                and abs(row["initial_delta_theta"] + math.pi) < 1e-12
-                and row["initial_speed_ratio"] == -0.20
+            coarse = max(
+                (row for row in rows if row["g4"] == g4),
+                key=lambda row: abs(row["net_coordinate_turns"]),
             )
-            coarse_solution = dense_solutions[
-                trajectory_key(
-                    coarse["g4"], coarse["initial_delta_theta"],
-                    coarse["initial_speed_ratio"]
+            delta = float(coarse["initial_delta_theta"])
+            speed = float(coarse["initial_speed_ratio"])
+            reflected_delta = math.atan2(math.sin(-delta), math.cos(-delta))
+            if reflected_delta >= math.pi - 1e-12:
+                reflected_delta = -math.pi
+            coarse_key = trajectory_key(g4, delta, speed)
+            mate_key = trajectory_key(g4, reflected_delta, -speed)
+            coarse_mate = row_lookup.get(mate_key)
+            if coarse_mate is None:
+                raise ArithmeticError(
+                    f"Missing max-winding refinement partner: {mate_key}"
                 )
-            ]
+
+            coarse_solution = dense_solutions[coarse_key]
+            coarse_mate_solution = dense_solutions[mate_key]
             tight, tight_solution = integrate_case(
-                g4, -math.pi, -0.20,
-                rtol=2e-10,
-                atol=np.array([1e-12, 1e-12, 1e-14, 1e-14, 1e-14, 1e-12]),
-                max_step=500.0,
+                g4, delta, speed, rtol=tight_rtol, atol=tight_atol, max_step=250.0
             )
-            fields = (
-                "tau_H_zero", "N_H_zero", "x_H_zero", "V_H_zero_GeV4",
-                "radiation_H_zero", "h_dot_H_zero", "tau_final",
+            tight_mate, tight_mate_solution = integrate_case(
+                g4, reflected_delta, -speed,
+                rtol=tight_rtol, atol=tight_atol, max_step=250.0
             )
-            errors = {
-                field: relative_difference(coarse[field], tight[field])
-                for field in fields
+
+            scalar_errors = {
+                "trajectory": {
+                    field: relative_difference(coarse[field], tight[field])
+                    for field in fields
+                },
+                "reflection_partner": {
+                    field: relative_difference(coarse_mate[field], tight_mate[field])
+                    for field in fields
+                },
             }
-            angle_errors = {}
+
+            phase_convergence = {}
+            reflection_residuals = {}
             for event, time_field in (
                 ("H_zero", "tau_H_zero"),
                 ("final", "tau_final"),
             ):
-                tau_coarse = float(coarse[time_field])
-                tau_tight = float(tight[time_field])
-                common_tau = (
-                    min(tau_coarse, tau_tight)
-                    if event == "final"
-                    else 0.5 * (tau_coarse + tau_tight)
-                )
-                if not (
-                    coarse_solution.t_min <= common_tau <= coarse_solution.t_max
-                    and tight_solution.t_min <= common_tau <= tight_solution.t_max
-                ):
-                    raise ArithmeticError(
-                        f"{event} refinement common time is outside a dense solution."
-                    )
-                theta_coarse = float(coarse_solution(common_tau)[1])
-                theta_tight = float(tight_solution(common_tau)[1])
-                angle_errors[event] = abs(wrap_angle(theta_coarse - theta_tight))
-            print(f"g4={g4:.8e} max relative discrepancy={max(errors.values()):.6e}")
-            print("scalar relative discrepancies:", errors)
-            print("common-time phase discrepancies (rad):", angle_errors)
-            if max(angle_errors.values()) > 1e-5:
-                raise ArithmeticError(
-                    f"Phase failed refinement check for g4={g4}: {angle_errors}"
-                )
+                def shared_time(t1, t2):
+                    return min(t1, t2) if event == "final" else 0.5 * (t1 + t2)
 
+                comparisons = (
+                    ("trajectory", coarse, tight, coarse_solution, tight_solution),
+                    ("reflection_partner", coarse_mate, tight_mate,
+                     coarse_mate_solution, tight_mate_solution),
+                )
+                phase_convergence[event] = {}
+                for label, row_a, row_b, sol_a, sol_b in comparisons:
+                    common_tau = shared_time(
+                        float(row_a[time_field]), float(row_b[time_field])
+                    )
+                    for name, dense in (("coarse", sol_a), ("tight", sol_b)):
+                        if not (dense.t_min <= common_tau <= dense.t_max):
+                            raise ArithmeticError(
+                                f"{event} {label} {name} common time {common_tau} "
+                                f"is outside [{dense.t_min}, {dense.t_max}]"
+                            )
+                    phase_convergence[event][label] = abs(wrap_angle(
+                        float(sol_a(common_tau)[1]) - float(sol_b(common_tau)[1])
+                    ))
+
+                tight_common_tau = shared_time(
+                    float(tight[time_field]), float(tight_mate[time_field])
+                )
+                reflection_residuals[event] = abs(wrap_angle(
+                    float(tight_solution(tight_common_tau)[1])
+                    + float(tight_mate_solution(tight_common_tau)[1])
+                ))
+
+            print(
+                f"g4={g4:.8e} max-winding delta={delta:+.6f} "
+                f"speed={speed:+.3f} turns={abs(coarse['net_coordinate_turns']):.3f}"
+            )
+            print("scalar relative discrepancies:", scalar_errors)
+            print("coarse-to-tight common-time phase discrepancies (rad):", phase_convergence)
+            print("tight reflected-pair common-time residuals (rad):", reflection_residuals)
+            if (
+                max(max(v.values()) for v in phase_convergence.values()) > 1e-5
+                or max(reflection_residuals.values()) > 1e-5
+                or max(max(v.values()) for v in scalar_errors.values()) > 1e-6
+            ):
+                raise ArithmeticError(
+                    f"Max-winding phase convergence failed for g4={g4}: "
+                    f"scalar={scalar_errors}, convergence={phase_convergence}, "
+                    f"reflection={reflection_residuals}"
+                )
 
 if __name__ == "__main__":
     main()
