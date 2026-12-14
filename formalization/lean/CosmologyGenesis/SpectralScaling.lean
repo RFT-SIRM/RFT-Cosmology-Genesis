@@ -2,6 +2,8 @@ import Mathlib
 
 namespace CosmologyGenesis
 
+open Filter
+
 /-- A sequence with an affine refinement recurrence has an exact affine form. -/
 theorem affineRecurrence_closedForm
     {K : Type*} [Field K] [CharZero K]
@@ -138,8 +140,15 @@ theorem affineRecurrence_normalizedStateCount_tendsto
       omega
     simpa only [hindex, pow_add] using h
   have hden : Tendsto
-      (fun n : ℕ => (3 : ℝ) ^ (m₀ + n + 1) + 3) atTop atTop :=
-    tendsto_atTop_add_const_right _ 3 hpowShift
+      (fun n : ℕ => (3 : ℝ) ^ (m₀ + n + 1) + 3) atTop atTop := by
+    apply Filter.tendsto_atTop.2
+    intro b
+    have hlarge : ∀ᶠ n : ℕ in atTop,
+        b - 3 ≤ (3 : ℝ) ^ (m₀ + n + 1) :=
+      (Filter.tendsto_atTop.1 hpowShift) (b - 3)
+    filter_upwards [hlarge] with n hn
+    change b ≤ (3 : ℝ) ^ (m₀ + n + 1) + 3
+    linarith
   have hrem : Tendsto
       (fun n : ℕ =>
         affineNormalizedCorrection m₀ (D m₀) C /
