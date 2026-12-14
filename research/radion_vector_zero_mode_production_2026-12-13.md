@@ -51,8 +51,9 @@ Use \(K=k/(aH)\), \(s=k\eta\), and
 \]
 The integrated system is
 \[
+\frac{d\ln K}{dN}=\epsilon_H-1,\qquad
 \frac{dN}{ds}=\frac1K,\qquad
-\frac{dK}{ds}=(\epsilon_H-1)K,\qquad
+\frac{dK}{ds}=\epsilon_H-1,\qquad
 v_{k,ss}+\omega^2v_k=0.
 \]
 Initial data use a **second-order adiabatic WKB frequency**. The endpoint occupation \(|\beta_k|^2\) is a finite-time, endpoint-basis-dependent diagnostic, not an asymptotic particle count.
