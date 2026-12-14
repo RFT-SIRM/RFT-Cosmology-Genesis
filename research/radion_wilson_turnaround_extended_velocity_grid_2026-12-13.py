@@ -162,6 +162,7 @@ def reflect_row(row):
         reflected["theta_final_unwrapped"]
     )
     reflected["net_coordinate_turns"] = -float(row["net_coordinate_turns"])
+    reflected["final_Z"] = -float(row["final_Z"])
     return reflected
 
 
@@ -580,6 +581,7 @@ def reflection_audit(rows):
         "radiation_H_zero", "h_dot_H_zero", "tau_final",
     )
     maxima = {field: 0.0 for field in fields}
+    odd_maxima = {"final_Z": 0.0}
     phase_maxima = {
         "theta_H_zero_event_reflection_residual_rad": 0.0,
         "theta_final_event_reflection_residual_rad": 0.0,
@@ -604,6 +606,10 @@ def reflection_audit(rows):
             maxima[field] = max(
                 maxima[field], relative_difference(row[field], mate[field])
             )
+        odd_maxima["final_Z"] = max(
+            odd_maxima["final_Z"],
+            relative_difference(row["final_Z"], -mate["final_Z"]),
+        )
 
         phase_maxima["theta_H_zero_event_reflection_residual_rad"] = max(
             phase_maxima["theta_H_zero_event_reflection_residual_rad"],
@@ -620,7 +626,7 @@ def reflection_audit(rows):
             )),
         )
 
-    return len(pairs), {**maxima, **phase_maxima}
+    return len(pairs), {**maxima, **odd_maxima, **phase_maxima}
 
 def write_csv(path, rows):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -644,6 +650,7 @@ def summarize(rows, g4_values=G4_VALUES):
         final_resultant, final_mean, final_spread = circular_statistics(
             [row["theta_final_wrapped"] for row in group]
         )
+        h0_errors = [abs(row["phase_error_pi_H_zero"]) for row in group]
         final_errors = [abs(row["phase_error_pi_final"]) for row in group]
         final_turns = [abs(row["net_coordinate_turns"]) for row in group]
 
@@ -653,6 +660,10 @@ def summarize(rows, g4_values=G4_VALUES):
             "H_zero_phase_resultant": h0_resultant,
             "H_zero_mean_phase_wrapped": h0_mean,
             "H_zero_circular_spread_rad": h0_spread,
+            "H_zero_phase_error_pi_max_rad": max(h0_errors),
+            "H_zero_phase_error_pi_median_rad": float(np.median(h0_errors)),
+            "H_zero_phase_within_pi_over_4": sum(e <= math.pi / 4 for e in h0_errors),
+            "H_zero_phase_within_pi_over_2": sum(e <= math.pi / 2 for e in h0_errors),
             "final_phase_resultant": final_resultant,
             "final_mean_phase_wrapped": final_mean,
             "final_circular_spread_rad": final_spread,
