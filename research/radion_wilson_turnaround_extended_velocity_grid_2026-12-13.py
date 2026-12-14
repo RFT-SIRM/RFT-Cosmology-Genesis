@@ -18,6 +18,7 @@ spec.loader.exec_module(cosmic)
 
 R = float(cosmic.R)
 M4 = float(cosmic.M4)
+M_CHARGED = float(cosmic.nl.M)
 SQRT6 = float(cosmic.SQRT6)
 H_REF = float(cosmic.H_ref)
 X_LOWER = float(cosmic.x_lower)
@@ -26,12 +27,17 @@ G4_VALUES = (1e-8, math.sqrt(1e-15), 1e-7)
 DELTA_VALUES = np.linspace(-math.pi, math.pi, 8, endpoint=False)
 SPEED_VALUES = (-0.20, -0.10, -0.05, 0.05, 0.10, 0.20)
 
-# State order is (u, theta, q, p, h, N). The unwrapped phase can make
-# O(10^6) radians of accumulated rotation, so it needs its own relative
-# tolerance; applying the background tolerance to theta is not sufficient.
-RTOL = np.array([2e-8, 1e-12, 2e-8, 2e-8, 2e-8, 2e-8])
-ATOL = np.array([1e-10, 1e-12, 1e-12, 1e-12, 1e-12, 1e-10])
-MAX_STEP = 1000.0
+# State order is (u, theta, q, p, h, N).  Phase accuracy depends on the
+# accumulated error in every background component, not only the theta state.
+RTOL = np.full(6, 5e-14)
+ATOL = np.full(6, 1e-15)
+MAX_STEP = 125.0
+
+PHASE_QUADRATURES = {
+    order: np.polynomial.legendre.leggauss(order)
+    for order in (8, 16)
+}
+PHASE_QUADRATURE_BATCH_SIZE = 256
 T_END = 1e8
 
 
@@ -156,7 +162,53 @@ def make_events(g4, initial):
     ]
 
 
-def integrate_case(g4, delta, speed, rtol=RTOL, atol=ATOL, max_step=MAX_STEP):
+def integrate_phase_from_dense(solution, mesh, stop, g4, order=8):
+    """Reconstruct the unwrapped Wilson-line phase from the dense p,u solution.
+
+    This independently integrates theta_dot = sqrt(6) M4 p / f. It avoids
+    accumulating the large unwrapped angle as an ODE state while retaining
+    the same numerical trajectory for the coupled background and momentum.
+    """
+    if order not in PHASE_QUADRATURES:
+        raise ValueError(f"Unsupported phase quadrature order: {order}")
+    nodes, weights = PHASE_QUADRATURES[order]
+    stop = float(stop)
+    mesh = np.asarray(mesh, dtype=float)
+    tolerance = 32.0 * np.finfo(float).eps * max(1.0, abs(stop))
+    if stop < mesh[0] - tolerance or stop > mesh[-1] + tolerance:
+        raise ValueError(
+            f"Phase endpoint {stop} lies outside [{mesh[0]}, {mesh[-1]}]"
+        )
+    stop = min(max(stop, float(mesh[0])), float(mesh[-1]))
+    stop_index = int(np.searchsorted(mesh, stop, side="left"))
+    left = mesh[:stop_index]
+    right = np.minimum(mesh[1:stop_index + 1], stop)
+    valid = right > left
+    left = left[valid]
+    right = right[valid]
+
+    contributions = []
+    for start in range(0, len(left), PHASE_QUADRATURE_BATCH_SIZE):
+        a = left[start:start + PHASE_QUADRATURE_BATCH_SIZE]
+        b = right[start:start + PHASE_QUADRATURE_BATCH_SIZE]
+        midpoint = 0.5 * (a + b)
+        half_width = 0.5 * (b - a)
+        sample_times = (
+            midpoint[:, None] + half_width[:, None] * nodes[None, :]
+        ).reshape(-1)
+        states = solution(sample_times)
+        u = states[0].reshape(-1, order)
+        p = states[3].reshape(-1, order)
+        theta_dot = SQRT6 * M4 * p * g4 * np.exp(u) / M_CHARGED
+        interval_integrals = half_width * np.sum(
+            theta_dot * weights[None, :], axis=1
+        )
+        contributions.extend(float(value) for value in interval_integrals)
+
+    return math.fsum(contributions)
+
+
+def integrate_case(g4, delta, speed, rtol=RTOL, atol=ATOL, max_step=MAX_STEP, phase_order=8, verify_phase_quadrature=False):
     full_initial = cosmic.make_initial_state(
         math.pi + float(delta), float(speed), float(g4)
     )
@@ -212,8 +264,31 @@ def integrate_case(g4, delta, speed, rtol=RTOL, atol=ATOL, max_step=MAX_STEP):
     radiation_final, _, data_final = unpack(state_final, g4)
 
     theta_initial = math.pi + float(delta)
-    theta_h_zero = float(state_h[1])
-    theta_final = float(state_final[1])
+    theta_h_zero_solver = float(state_h[1])
+    theta_final_solver = float(state_final[1])
+    phase_h = integrate_phase_from_dense(
+        result.sol, result.t, tau_h, g4, order=phase_order
+    )
+    phase_final = integrate_phase_from_dense(
+        result.sol, result.t, tau_final, g4, order=phase_order
+    )
+    phase_quadrature_discrepancy = float("nan")
+    if verify_phase_quadrature:
+        phase_h_16 = integrate_phase_from_dense(
+            result.sol, result.t, tau_h, g4, order=16
+        )
+        phase_final_16 = integrate_phase_from_dense(
+            result.sol, result.t, tau_final, g4, order=16
+        )
+        phase_quadrature_discrepancy = max(
+            abs(wrap_angle(phase_h - phase_h_16)),
+            abs(wrap_angle(phase_final - phase_final_16)),
+        )
+        phase_h = phase_h_16
+        phase_final = phase_final_16
+
+    theta_h_zero = theta_initial + phase_h
+    theta_final = theta_initial + phase_final
     theta_h_zero_wrapped = wrap_angle(theta_h_zero)
     theta_final_wrapped = wrap_angle(theta_final)
     phase_error_pi_h_zero = wrap_angle(theta_h_zero - math.pi)
@@ -269,6 +344,7 @@ def integrate_case(g4, delta, speed, rtol=RTOL, atol=ATOL, max_step=MAX_STEP):
 
     row = {
         "g4": float(g4),
+        "phase_quadrature_order_discrepancy_rad": phase_quadrature_discrepancy,
         "initial_delta_theta": float(delta),
         "initial_speed_ratio": float(speed),
         "tau_first_V_zero": float(tau_v) if tau_v is not None else float("nan"),
@@ -282,9 +358,17 @@ def integrate_case(g4, delta, speed, rtol=RTOL, atol=ATOL, max_step=MAX_STEP):
         "maximum_Friedmann_residual": float(max_friedmann),
         "maximum_relative_radiation_continuity_residual": float(max_continuity_rel),
         "theta_H_zero_unwrapped": theta_h_zero,
+        "theta_H_zero_solver_unwrapped": theta_h_zero_solver,
+        "theta_H_zero_quadrature_correction_rad": wrap_angle(
+            theta_h_zero - theta_h_zero_solver
+        ),
         "theta_H_zero_wrapped": theta_h_zero_wrapped,
         "phase_error_pi_H_zero": phase_error_pi_h_zero,
         "theta_final_unwrapped": theta_final,
+        "theta_final_solver_unwrapped": theta_final_solver,
+        "theta_final_quadrature_correction_rad": wrap_angle(
+            theta_final - theta_final_solver
+        ),
         "theta_final_wrapped": theta_final_wrapped,
         "phase_error_pi_final": phase_error_pi_final,
         "net_coordinate_turns": (theta_final - theta_initial) / (2.0 * math.pi),
@@ -300,7 +384,7 @@ def integrate_case(g4, delta, speed, rtol=RTOL, atol=ATOL, max_step=MAX_STEP):
     }
     # Keep the DOP853 dense interpolant for same-cosmic-time symmetry checks.
     # It is deliberately not stored in the CSV row.
-    return row, result.sol
+    return row
 
 
 def wrap_angle(angle):
@@ -332,26 +416,28 @@ def trajectory_key(g4, delta, speed):
     )
 
 
-def reflection_audit(rows, dense_solutions):
-    lookup = {}
-    for row in rows:
-        key = trajectory_key(
-            row["g4"], row["initial_delta_theta"], row["initial_speed_ratio"]
-        )
-        lookup[key] = row
+def reflection_audit(rows):
+    """Audit reflection on the H=0 and h=-0.1 event surfaces.
 
+    Event times are compared separately as scalar observables. Comparing
+    phases at a shared coordinate time is ill-conditioned at h=-0.1 because
+    theta_dot is very large there: a tiny event-time discrepancy can dominate
+    the phase residual even when each event phase is accurate.
+    """
+    lookup = {
+        trajectory_key(
+            row["g4"], row["initial_delta_theta"], row["initial_speed_ratio"]
+        ): row
+        for row in rows
+    }
     fields = (
         "tau_H_zero", "N_H_zero", "x_H_zero", "V_H_zero_GeV4",
         "radiation_H_zero", "h_dot_H_zero", "tau_final",
     )
     maxima = {field: 0.0 for field in fields}
-    raw_phase_maxima = {
-        "theta_H_zero_raw_reflection_residual_rad": 0.0,
-        "theta_final_raw_reflection_residual_rad": 0.0,
-    }
-    common_time_phase_maxima = {
-        "theta_H_zero_common_time_reflection_residual_rad": 0.0,
-        "theta_final_common_time_reflection_residual_rad": 0.0,
+    phase_maxima = {
+        "theta_H_zero_event_reflection_residual_rad": 0.0,
+        "theta_final_event_reflection_residual_rad": 0.0,
     }
     pairs = set()
 
@@ -370,68 +456,28 @@ def reflection_audit(rows, dense_solutions):
         if mate is None:
             raise ArithmeticError(f"Missing reflection partner: {mate_key}")
         pairs.add(tuple(sorted((this_key, mate_key))))
+
         for field in fields:
             maxima[field] = max(
                 maxima[field], relative_difference(row[field], mate[field])
             )
-        for event, angle_field, time_field, raw_key, common_key in (
-            (
-                "H_zero", "theta_H_zero_wrapped", "tau_H_zero",
-                "theta_H_zero_raw_reflection_residual_rad",
-                "theta_H_zero_common_time_reflection_residual_rad",
-            ),
-            (
-                "final", "theta_final_wrapped", "tau_final",
-                "theta_final_raw_reflection_residual_rad",
-                "theta_final_common_time_reflection_residual_rad",
-            ),
-        ):
-            # Raw endpoint phases belong to slightly different event times.
-            raw_phase_maxima[raw_key] = max(
-                raw_phase_maxima[raw_key],
-                abs(wrap_angle(row[angle_field] + mate[angle_field])),
-            )
-            tau_row = float(row[time_field])
-            tau_mate = float(mate[time_field])
-            # For H=0, both integrations continue to h=-0.1, so the midpoint
-            # lies inside both dense-output intervals. At the terminal event,
-            # use the earlier event time to avoid extrapolating either solution.
-            common_tau = (
-                min(tau_row, tau_mate)
-                if event == "final"
-                else 0.5 * (tau_row + tau_mate)
-            )
-            sol_row = dense_solutions[this_key]
-            sol_mate = dense_solutions[mate_key]
-            for label, solution in (("row", sol_row), ("mate", sol_mate)):
-                if not (solution.t_min <= common_tau <= solution.t_max):
-                    raise ArithmeticError(
-                        f"{event} common time {common_tau} lies outside "
-                        f"the {label} dense-solution interval "
-                        f"[{solution.t_min}, {solution.t_max}]"
-                    )
-            theta_row = float(sol_row(common_tau)[1])
-            theta_mate = float(sol_mate(common_tau)[1])
-            common_time_phase_maxima[common_key] = max(
-                common_time_phase_maxima[common_key],
-                abs(wrap_angle(theta_row + theta_mate)),
-            )
 
-    scalar_max = max(maxima.values())
-    common_phase_max = max(common_time_phase_maxima.values())
-    if len(pairs) != 72 or scalar_max > 1e-7 or common_phase_max > 1e-5:
-        raise ArithmeticError(
-            "Reflection audit failed: "
-            f"{len(pairs)} pairs, scalar={maxima}, "
-            f"raw_phase={raw_phase_maxima}, "
-            f"common_time_phase={common_time_phase_maxima}"
+        phase_maxima["theta_H_zero_event_reflection_residual_rad"] = max(
+            phase_maxima["theta_H_zero_event_reflection_residual_rad"],
+            abs(wrap_angle(
+                row["theta_H_zero_unwrapped"]
+                + mate["theta_H_zero_unwrapped"]
+            )),
         )
-    return len(pairs), {
-        **maxima,
-        **raw_phase_maxima,
-        **common_time_phase_maxima,
-    }
+        phase_maxima["theta_final_event_reflection_residual_rad"] = max(
+            phase_maxima["theta_final_event_reflection_residual_rad"],
+            abs(wrap_angle(
+                row["theta_final_unwrapped"]
+                + mate["theta_final_unwrapped"]
+            )),
+        )
 
+    return len(pairs), {**maxima, **phase_maxima}
 
 def write_csv(path, rows):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -498,20 +544,11 @@ def main():
     print("Maximum absolute fast-series discrepancies (U, U_x, U_theta):", series_errors)
 
     rows = []
-    dense_solutions = {}
     for g4 in G4_VALUES:
         for delta in DELTA_VALUES:
             for speed in SPEED_VALUES:
-                row, dense_solution = integrate_case(
-                    float(g4), float(delta), float(speed)
-                )
+                row = integrate_case(float(g4), float(delta), float(speed))
                 rows.append(row)
-                dense_solutions[
-                    trajectory_key(
-                        row["g4"], row["initial_delta_theta"],
-                        row["initial_speed_ratio"]
-                    )
-                ] = dense_solution
                 print(
                     f"g4={g4:.8e} delta={delta:+.6f} speed={speed:+.3f} "
                     f"tau_H={row['tau_H_zero']:.6f} rho_H={row['radiation_H_zero']:.6e} "
@@ -532,7 +569,20 @@ def main():
 
     # Persist this run's complete data before assertions so failed audits
     # still leave the numerical evidence that triggered them.
-    pair_count, reflection_errors = reflection_audit(rows, dense_solutions)
+    pair_count, reflection_errors = reflection_audit(rows)
+    scalar_discrepancy = max(
+        value for key, value in reflection_errors.items()
+        if not key.endswith("_event_reflection_residual_rad")
+    )
+    phase_discrepancy = max(
+        value for key, value in reflection_errors.items()
+        if key.endswith("_event_reflection_residual_rad")
+    )
+    reflection_audit_passed = (
+        pair_count == 72
+        and scalar_discrepancy <= 1e-7
+        and phase_discrepancy <= 1e-5
+    )
 
     print("\n========== EXTENDED TURNAROUND GRID ==========")
     print("trajectories:", len(rows))
@@ -569,19 +619,13 @@ def main():
     print("CSV written:", grid_path, summary_path)
 
     if "--refine" in sys.argv:
-        print("\\n========== TIGHT PHASE CONVERGENCE OF MAX-WINDING REFLECTION PAIRS ==========")
+        print("\\n========== TIGHT PHASE CONVERGENCE OF MAX-WINDING TRAJECTORIES ==========")
         fields = (
             "tau_H_zero", "N_H_zero", "x_H_zero", "V_H_zero_GeV4",
             "radiation_H_zero", "h_dot_H_zero", "tau_final",
         )
-        tight_rtol = np.array([2e-10, 1e-13, 2e-10, 2e-10, 2e-10, 2e-10])
-        tight_atol = np.array([1e-12, 1e-14, 1e-14, 1e-14, 1e-14, 1e-12])
-        row_lookup = {
-            trajectory_key(
-                row["g4"], row["initial_delta_theta"], row["initial_speed_ratio"]
-            ): row
-            for row in rows
-        }
+        tight_rtol = np.full(6, 5e-14)
+        tight_atol = np.full(6, 1e-15)
 
         for g4 in G4_VALUES:
             coarse = max(
@@ -590,92 +634,54 @@ def main():
             )
             delta = float(coarse["initial_delta_theta"])
             speed = float(coarse["initial_speed_ratio"])
-            reflected_delta = math.atan2(math.sin(-delta), math.cos(-delta))
-            if reflected_delta >= math.pi - 1e-12:
-                reflected_delta = -math.pi
-            coarse_key = trajectory_key(g4, delta, speed)
-            mate_key = trajectory_key(g4, reflected_delta, -speed)
-            coarse_mate = row_lookup.get(mate_key)
-            if coarse_mate is None:
-                raise ArithmeticError(
-                    f"Missing max-winding refinement partner: {mate_key}"
-                )
-
-            coarse_solution = dense_solutions[coarse_key]
-            coarse_mate_solution = dense_solutions[mate_key]
-            tight, tight_solution = integrate_case(
-                g4, delta, speed, rtol=tight_rtol, atol=tight_atol, max_step=250.0
-            )
-            tight_mate, tight_mate_solution = integrate_case(
-                g4, reflected_delta, -speed,
-                rtol=tight_rtol, atol=tight_atol, max_step=250.0
+            tight = integrate_case(
+                g4, delta, speed,
+                rtol=tight_rtol, atol=tight_atol, max_step=50.0,
+                phase_order=8, verify_phase_quadrature=True,
             )
 
             scalar_errors = {
-                "trajectory": {
-                    field: relative_difference(coarse[field], tight[field])
-                    for field in fields
-                },
-                "reflection_partner": {
-                    field: relative_difference(coarse_mate[field], tight_mate[field])
-                    for field in fields
-                },
+                field: relative_difference(coarse[field], tight[field])
+                for field in fields
             }
-
-            phase_convergence = {}
-            reflection_residuals = {}
-            for event, time_field in (
-                ("H_zero", "tau_H_zero"),
-                ("final", "tau_final"),
-            ):
-                def shared_time(t1, t2):
-                    return min(t1, t2) if event == "final" else 0.5 * (t1 + t2)
-
-                comparisons = (
-                    ("trajectory", coarse, tight, coarse_solution, tight_solution),
-                    ("reflection_partner", coarse_mate, tight_mate,
-                     coarse_mate_solution, tight_mate_solution),
-                )
-                phase_convergence[event] = {}
-                for label, row_a, row_b, sol_a, sol_b in comparisons:
-                    common_tau = shared_time(
-                        float(row_a[time_field]), float(row_b[time_field])
-                    )
-                    for name, dense in (("coarse", sol_a), ("tight", sol_b)):
-                        if not (dense.t_min <= common_tau <= dense.t_max):
-                            raise ArithmeticError(
-                                f"{event} {label} {name} common time {common_tau} "
-                                f"is outside [{dense.t_min}, {dense.t_max}]"
-                            )
-                    phase_convergence[event][label] = abs(wrap_angle(
-                        float(sol_a(common_tau)[1]) - float(sol_b(common_tau)[1])
-                    ))
-
-                tight_common_tau = shared_time(
-                    float(tight[time_field]), float(tight_mate[time_field])
-                )
-                reflection_residuals[event] = abs(wrap_angle(
-                    float(tight_solution(tight_common_tau)[1])
-                    + float(tight_mate_solution(tight_common_tau)[1])
-                ))
+            phase_convergence = {
+                "H_zero": abs(wrap_angle(
+                    coarse["theta_H_zero_unwrapped"]
+                    - tight["theta_H_zero_unwrapped"]
+                )),
+                "final": abs(wrap_angle(
+                    coarse["theta_final_unwrapped"]
+                    - tight["theta_final_unwrapped"]
+                )),
+            }
 
             print(
                 f"g4={g4:.8e} max-winding delta={delta:+.6f} "
-                f"speed={speed:+.3f} turns={abs(coarse['net_coordinate_turns']):.3f}"
+                f"speed={speed:+.3f} "
+                f"turns={abs(coarse['net_coordinate_turns']):.3f}"
             )
             print("scalar relative discrepancies:", scalar_errors)
-            print("coarse-to-tight common-time phase discrepancies (rad):", phase_convergence)
-            print("tight reflected-pair common-time residuals (rad):", reflection_residuals)
+            print("coarse-to-refined event-phase discrepancies (rad):", phase_convergence)
+            print(
+                "8-vs-16 point phase-quadrature discrepancy (rad):",
+                tight["phase_quadrature_order_discrepancy_rad"],
+            )
             if (
-                max(max(v.values()) for v in phase_convergence.values()) > 1e-5
-                or max(reflection_residuals.values()) > 1e-5
-                or max(max(v.values()) for v in scalar_errors.values()) > 1e-6
+                max(phase_convergence.values()) > 1e-5
+                or max(scalar_errors.values()) > 1e-6
+                or tight["phase_quadrature_order_discrepancy_rad"] > 1e-6
             ):
                 raise ArithmeticError(
                     f"Max-winding phase convergence failed for g4={g4}: "
-                    f"scalar={scalar_errors}, convergence={phase_convergence}, "
-                    f"reflection={reflection_residuals}"
+                    f"scalar={scalar_errors}, phase={phase_convergence}, "
+                    f"quadrature={tight['phase_quadrature_order_discrepancy_rad']}"
                 )
+
+    if not reflection_audit_passed:
+        raise ArithmeticError(
+            "Reflection audit failed after refinement: "
+            f"{pair_count} pairs, discrepancies={reflection_errors}"
+        )
 
 if __name__ == "__main__":
     main()
