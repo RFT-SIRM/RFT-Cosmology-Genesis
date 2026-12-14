@@ -1,6 +1,7 @@
 import csv
 import importlib.util
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -345,7 +346,7 @@ def reflection_audit(rows, dense_solutions):
         "theta_H_zero_raw_reflection_residual_rad": 0.0,
         "theta_final_raw_reflection_residual_rad": 0.0,
     }
-    transported_phase_maxima = {
+    common_time_phase_maxima = {
         "theta_H_zero_common_time_reflection_residual_rad": 0.0,
         "theta_final_common_time_reflection_residual_rad": 0.0,
     }
@@ -389,9 +390,9 @@ def reflection_audit(rows, dense_solutions):
             )
             tau_row = float(row[time_field])
             tau_mate = float(mate[time_field])
-            # Both dense solutions are defined at min(tau_row, tau_mate),
-            # including the terminal h=-0.1 event. Do not extrapolate beyond
-            # either integration interval.
+            # For H=0, both integrations continue to h=-0.1, so the midpoint
+            # lies inside both dense-output intervals. At the terminal event,
+            # use the earlier event time to avoid extrapolating either solution.
             common_tau = (
                 min(tau_row, tau_mate)
                 if event == "final"
@@ -414,18 +415,18 @@ def reflection_audit(rows, dense_solutions):
             )
 
     scalar_max = max(maxima.values())
-    common_phase_max = max(transported_phase_maxima.values())
+    common_phase_max = max(common_time_phase_maxima.values())
     if len(pairs) != 72 or scalar_max > 1e-7 or common_phase_max > 1e-5:
         raise ArithmeticError(
             "Reflection audit failed: "
             f"{len(pairs)} pairs, scalar={maxima}, "
             f"raw_phase={raw_phase_maxima}, "
-            f"common_time_phase={transported_phase_maxima}"
+            f"common_time_phase={common_time_phase_maxima}"
         )
     return len(pairs), {
         **maxima,
         **raw_phase_maxima,
-        **transported_phase_maxima,
+        **common_time_phase_maxima,
     }
 
 
@@ -519,16 +520,16 @@ def main():
     if len(rows) != 144:
         raise ArithmeticError(f"Expected 144 trajectories, got {len(rows)}")
 
-    pair_count, reflection_errors = reflection_audit(rows, dense_solutions)
     summaries = summarize(rows)
-    write_csv(
-        Path("research/data/radion_wilson_turnaround_extended_velocity_grid_2026-12-13.csv"),
-        rows,
-    )
-    write_csv(
-        Path("research/data/radion_wilson_turnaround_extended_velocity_summary_2026-12-13.csv"),
-        summaries,
-    )
+    output_dir = Path(os.environ.get("ISSUE11_OUTPUT_DIR", "research/data"))
+    grid_path = output_dir / "radion_wilson_turnaround_extended_velocity_grid_2026-12-13.csv"
+    summary_path = output_dir / "radion_wilson_turnaround_extended_velocity_summary_2026-12-13.csv"
+    write_csv(grid_path, rows)
+    write_csv(summary_path, summaries)
+
+    # Persist this run's complete data before assertions so failed audits
+    # still leave the numerical evidence that triggered them.
+    pair_count, reflection_errors = reflection_audit(rows, dense_solutions)
 
     print("\n========== EXTENDED TURNAROUND GRID ==========")
     print("trajectories:", len(rows))
@@ -562,6 +563,7 @@ def main():
         "maximum absolute net coordinate turns:",
         max(abs(row["net_coordinate_turns"]) for row in rows),
     )
+    print("CSV written:", grid_path, summary_path)
 
     if "--refine" in sys.argv:
         print("\n========== TIGHT EXTREME-VELOCITY CONVERGENCE ==========")

@@ -32,7 +32,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+      - name: Prepare a fresh output directory
+        run: mkdir -p "$RUNNER_TEMP/issue11-phase"
       - name: Run 144-trajectory contraction-phase scan and refinement
+        env:
+          ISSUE11_OUTPUT_DIR: ${{ runner.temp }}/issue11-phase
         run: python research/radion_wilson_turnaround_extended_velocity_grid_2026-12-13.py --refine
       - name: Upload full trajectory grid and circular-phase summary
         if: always()
@@ -40,6 +44,5 @@ jobs:
         with:
           name: issue11-contraction-phase-endpoint-scan
           path: |
-            research/data/radion_wilson_turnaround_extended_velocity_grid_2026-12-13.csv
-            research/data/radion_wilson_turnaround_extended_velocity_summary_2026-12-13.csv
-          if-no-files-found: error
+            ${{ runner.temp }}/issue11-phase/*.csv
+          if-no-files-found: ignore
