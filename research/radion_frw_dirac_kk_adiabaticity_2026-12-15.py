@@ -68,6 +68,11 @@ def compute_grid(frw, solution, u_lower: float, u_upper: float, size: int):
     eta = H / first_kk_gap
     epsilon_h = 3.0 * X**2 + 2.0 * omega_r
     closure = X**2 + Y**2 + omega_r - 1.0
+    rho_r = 3.0 * M4_GEV**2 * H**2 * omega_r
+    temperature_radiation = (
+        30.0 * rho_r / (math.pi**2 * float(frw.G_STAR))
+    ) ** 0.25
+    temperature_over_first_kk = temperature_radiation / first_kk_gap
 
     return {
         "u": u,
@@ -79,6 +84,8 @@ def compute_grid(frw, solution, u_lower: float, u_upper: float, size: int):
         "H": H,
         "Phi_one_third": phi_one_third,
         "m_KK1": first_kk_gap,
+        "T_radiation": temperature_radiation,
+        "T_over_first_KK": temperature_over_first_kk,
         "eta": eta,
         "epsilon_H": epsilon_h,
         "closure": closure,
@@ -178,6 +185,8 @@ def main() -> None:
             np.abs(dlog_x_fd[2:-2] - 2.0 * bg["X"][2:-2])
         ))
         closure_residual = float(np.max(np.abs(bg["closure"])))
+        if np.max(bg["T_over_first_KK"]) >= 1.0:
+            raise ArithmeticError("The tracker radiation temperature reaches the first KK gap.")
 
         if closure_residual > FRIEDMANN_CLOSURE_TOLERANCE:
             raise ArithmeticError("Friedmann closure check failed on the tracker.")
@@ -200,6 +209,11 @@ def main() -> None:
             row["H_over_first_KK_initial"] = float(bg["eta"][0])
             row["H_over_first_KK_final"] = float(bg["eta"][-1])
             row["H_over_first_KK_max"] = float(np.max(bg["eta"]))
+            row["T_radiation_initial_GeV"] = float(bg["T_radiation"][0])
+            row["T_radiation_final_GeV"] = float(bg["T_radiation"][-1])
+            row["T_over_first_KK_initial"] = float(bg["T_over_first_KK"][0])
+            row["T_over_first_KK_final"] = float(bg["T_over_first_KK"][-1])
+            row["T_over_first_KK_max"] = float(np.max(bg["T_over_first_KK"]))
             row["max_finite_difference_theta_residual"] = (
                 row["theta_derivative_finite_difference_relative_residual"]
             )
@@ -252,7 +266,9 @@ def main() -> None:
         f"x=[{x_lower:.9f},{x_upper:.9f}], "
         f"N_end={tracker['N_end']:.9f}, "
         f"H/m_KK1={final_rows[0]['H_over_first_KK_initial']:.3e}"
-        f" to {final_rows[0]['H_over_first_KK_final']:.3e}"
+        f" to {final_rows[0]['H_over_first_KK_final']:.3e}, "
+        f"T/m_KK1={final_rows[0]['T_over_first_KK_initial']:.4f}"
+        f" to {final_rows[0]['T_over_first_KK_final']:.4f}"
     )
     for row in final_rows:
         print(

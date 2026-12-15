@@ -89,6 +89,31 @@ It independently checks:
 
 The finite-difference check on \(\vartheta_N\) is better than \(2\times10^{-5}\) for all three mode families on the finest grid. These checks validate the background and instantaneous screen within the stated effective model, not a particle number.
 
+## 4A. Thermal comparison with the first KK gap
+
+The background's radiation component is still external, but its effective temperature can be compared with the first Einstein-frame KK gap:
+\[
+\rho_r=3M_4^2H^2\Omega_r,\qquad
+T_r=\left(\frac{30\rho_r}{\pi^2g_*}\right)^{1/4},
+\quad g_*=106.75
+\]
+using the same degree-of-freedom convention as the tracker integrator.
+
+On the 801-point trajectory,
+\[
+T_r=2.644\times10^{-4}\ {\rm GeV}
+\quad\text{at the start},\qquad
+3.697\times10^{-6}\ {\rm GeV}
+\quad\text{at the end}.
+\]
+The first KK gap is respectively \(2.344\) MeV and \(32.53\) keV, giving
+\[
+\boxed{0.1128\leq T_r/m_{{\rm KK},1}\leq0.1153}.
+\]
+Thus the prescribed radiation bath on this particular positive-potential tracker remains below the first unshifted massless KK threshold throughout. This differs from the separate PR #20 BBN-slice kination continuation, where the radion has rolled much farther and \(T_{\rm BBN}\) exceeds the instantaneous KK gap by many orders of magnitude. The two trajectories are different model regimes and should not be conflated.
+
+This thermal comparison is not a calculation of KK occupation. It simply says the tracker background's radiation temperature is below the first gap. The code now checks \(T_r/m_{{\rm KK},1}<1\) across all four grid refinements and writes the ratio to the FRW diagnostic CSV.
+
 ## 5. Physical scope
 
 This audit does **not**:
