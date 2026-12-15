@@ -266,7 +266,15 @@ def reproduce_case(nl, g4: float, delta0: float, speed0: float):
     m_kk1 = 2.0 * math.pi / (
         L_COORDINATE_GEV_INV * phi13**1.5
     )
-    born_amplitude = 0.5 * float(trapezoid(np.abs(cs_source), x=n_grid))
+    # First-order Born estimate for the CS-induced amplitude change.
+    # This is a perturbative estimate, not a rigorous bound on the exact mode.
+    first_order_born_amplitude_estimate = 0.5 * float(
+        trapezoid(np.abs(cs_source), x=n_grid)
+    )
+    max_physical_momentum_over_first_kk = max(
+        float(np.max(k0 * k_growth * hubble / m_kk1))
+        for k0 in K_INITIAL_VALUES
+    )
     return {
         "N": n_grid,
         "epsilon_H": epsilon,
@@ -278,11 +286,8 @@ def reproduce_case(nl, g4: float, delta0: float, speed0: float):
         "K_growth": k_growth,
         "H": hubble,
         "m_KK1": m_kk1,
-        "max_physical_momentum_over_first_KK": max(
-            k0 * k_growth * hubble / m_kk1
-            for k0 in K_INITIAL_VALUES
-        ),
-        "born_amplitude_bound": born_amplitude,
+        "max_physical_momentum_over_first_KK": max_physical_momentum_over_first_kk,
+        "first_order_born_amplitude_estimate": first_order_born_amplitude_estimate,
         "max_abs_xi": float(np.max(np.abs(0.5 * cs_source))),
         "max_abs_pump": float(np.max(np.abs(pump))),
         "max_wkb_ratio_for_K5": float(
@@ -442,7 +447,7 @@ def main() -> None:
         xi_case = bg["max_abs_xi"]
         if xi_case > bounds[g4]["max_abs_xi"] * (1.0 + 3e-4):
             raise ArithmeticError("Reproduced trajectory exceeds the 120-case CS envelope.")
-        if bg["born_amplitude_bound"] >= 1e-10:
+        if bg["first_order_born_amplitude_estimate"] >= 1e-10:
             raise ArithmeticError("The level-one CS perturbation is not negligible.")
 
         summary_rows.append({
@@ -455,8 +460,8 @@ def main() -> None:
             "x_final": bg["x_final"],
             "max_abs_xi": xi_case,
             "max_abs_pump": bg["max_abs_pump"],
-            "born_amplitude_bound": bg["born_amplitude_bound"],
-            "born_occupation_bound": bg["born_amplitude_bound"]**2,
+            "first_order_born_amplitude_estimate": bg["first_order_born_amplitude_estimate"],
+            "first_order_born_occupation_estimate": bg["first_order_born_amplitude_estimate"]**2,
             "max_physical_momentum_over_first_KK": bg["max_physical_momentum_over_first_KK"],
             "pump_derivative_residual": bg["pump_derivative_residual"],
         })
@@ -503,8 +508,8 @@ def main() -> None:
                     "beta_squared_CS": mode["beta_squared"],
                     "beta_squared_no_CS": reference["beta_squared"],
                     "abs_beta_difference_CS_vs_no_CS": delta_beta,
-                    "Born_amplitude_bound_CS": bg["born_amplitude_bound"],
-                    "Born_occupation_bound_CS": bg["born_amplitude_bound"]**2,
+                    "first_order_born_amplitude_estimate_CS": bg["first_order_born_amplitude_estimate"],
+                    "first_order_born_occupation_estimate_CS": bg["first_order_born_amplitude_estimate"]**2,
                     "max_abs_xi": xi_case,
                     "tachyonic_K_ceiling": 2.0 * xi_case,
                     "max_physical_momentum_over_first_KK": bg["max_physical_momentum_over_first_KK"],
@@ -525,8 +530,8 @@ def main() -> None:
             "x_final": b["max_x"],
             "max_abs_xi": b["max_abs_xi"],
             "max_abs_pump": "",
-            "born_amplitude_bound": "",
-            "born_occupation_bound": "",
+            "first_order_born_amplitude_estimate": "",
+            "first_order_born_occupation_estimate": "",
             "max_physical_momentum_over_first_KK": "",
             "pump_derivative_residual": "",
         })
@@ -534,7 +539,7 @@ def main() -> None:
     write_csv(OUTPUT_CSV, output_rows)
     write_csv(SUMMARY_CSV, summary_rows)
     print(f"finite-band helicity rows: {len(output_rows)}")
-    print(f"maximum CS Born occupation bound: {max(r['Born_occupation_bound_CS'] for r in output_rows):.12e}")
+    print(f"maximum CS first-order Born occupation estimate: {max(r['Born_occupation_bound_CS'] for r in output_rows):.12e}")
     print(f"maximum CS/zero-CS |delta beta|: {max(r['abs_beta_difference_CS_vs_no_CS'] for r in output_rows):.12e}")
     print(f"wrote: {OUTPUT_CSV}")
     print(f"wrote: {SUMMARY_CSV}")
