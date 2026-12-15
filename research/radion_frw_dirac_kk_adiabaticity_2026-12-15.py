@@ -65,6 +65,16 @@ def compute_grid(frw, solution, u_lower: float, u_upper: float, size: int):
     first_kk_gap = 2.0 * math.pi / (
         L_COORDINATE_GEV_INV * phi_one_third**1.5
     )
+    species_cutoff_4d = (M4_GEV**2 * first_kk_gap) ** (1.0 / 3.0)
+    m5_from_reduction = (
+        M4_GEV**2 / L_COORDINATE_GEV_INV
+    ) ** (1.0 / 3.0)
+    species_cutoff_5d = (
+        2.0 * math.pi * m5_from_reduction**3 / phi_one_third**1.5
+    ) ** (1.0 / 3.0)
+    species_cutoff_matching_residual = abs(
+        species_cutoff_5d / species_cutoff_4d - 1.0
+    )
     eta = H / first_kk_gap
     epsilon_h = 3.0 * X**2 + 2.0 * omega_r
     closure = X**2 + Y**2 + omega_r - 1.0
@@ -84,8 +94,13 @@ def compute_grid(frw, solution, u_lower: float, u_upper: float, size: int):
         "H": H,
         "Phi_one_third": phi_one_third,
         "m_KK1": first_kk_gap,
+        "Lambda_species_4D": species_cutoff_4d,
+        "Lambda_species_5D": species_cutoff_5d,
+        "Lambda_species_matching_relative_residual": species_cutoff_matching_residual,
         "T_radiation": temperature_radiation,
         "T_over_first_KK": temperature_over_first_kk,
+        "T_over_species_cutoff": temperature_radiation / species_cutoff_4d,
+        "H_over_species_cutoff": H / species_cutoff_4d,
         "eta": eta,
         "epsilon_H": epsilon_h,
         "closure": closure,
@@ -187,6 +202,12 @@ def main() -> None:
         closure_residual = float(np.max(np.abs(bg["closure"])))
         if np.max(bg["T_over_first_KK"]) >= 1.0:
             raise ArithmeticError("The tracker radiation temperature reaches the first KK gap.")
+        if np.max(bg["Lambda_species_matching_relative_residual"]) > 2.0e-12:
+            raise ArithmeticError("4D/5D species-cutoff expressions do not agree.")
+        if np.max(bg["T_over_species_cutoff"]) >= 1.0:
+            raise ArithmeticError("Tracker radiation temperature exceeds the species scale.")
+        if np.max(bg["H_over_species_cutoff"]) >= 1.0:
+            raise ArithmeticError("Tracker Hubble scale exceeds the species scale.")
 
         if closure_residual > FRIEDMANN_CLOSURE_TOLERANCE:
             raise ArithmeticError("Friedmann closure check failed on the tracker.")
@@ -214,6 +235,13 @@ def main() -> None:
             row["T_over_first_KK_initial"] = float(bg["T_over_first_KK"][0])
             row["T_over_first_KK_final"] = float(bg["T_over_first_KK"][-1])
             row["T_over_first_KK_max"] = float(np.max(bg["T_over_first_KK"]))
+            row["Lambda_species_4D_initial_GeV"] = float(bg["Lambda_species_4D"][0])
+            row["Lambda_species_4D_final_GeV"] = float(bg["Lambda_species_4D"][-1])
+            row["T_over_species_cutoff_initial"] = float(bg["T_over_species_cutoff"][0])
+            row["T_over_species_cutoff_final"] = float(bg["T_over_species_cutoff"][-1])
+            row["H_over_species_cutoff_initial"] = float(bg["H_over_species_cutoff"][0])
+            row["H_over_species_cutoff_final"] = float(bg["H_over_species_cutoff"][-1])
+            row["species_cutoff_matching_relative_residual"] = float(np.max(bg["Lambda_species_matching_relative_residual"]))
             row["max_finite_difference_theta_residual"] = (
                 row["theta_derivative_finite_difference_relative_residual"]
             )
