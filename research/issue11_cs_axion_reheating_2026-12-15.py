@@ -539,7 +539,7 @@ def main() -> None:
     write_csv(OUTPUT_CSV, output_rows)
     write_csv(SUMMARY_CSV, summary_rows)
     print(f"finite-band helicity rows: {len(output_rows)}")
-    print(f"maximum CS first-order Born occupation estimate: {max(r['Born_occupation_bound_CS'] for r in output_rows):.12e}")
+    print(f"maximum CS first-order Born occupation estimate: {max(r['first_order_born_occupation_estimate_CS'] for r in output_rows):.12e}")
     print(f"maximum CS/zero-CS |delta beta|: {max(r['abs_beta_difference_CS_vs_no_CS'] for r in output_rows):.12e}")
     print(f"wrote: {OUTPUT_CSV}")
     print(f"wrote: {SUMMARY_CSV}")
