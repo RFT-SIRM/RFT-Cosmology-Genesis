@@ -113,7 +113,7 @@ The script reads, rather than rewrites, the committed 120-case two-field scan an
 
 The smallest initial physical momentum used in the mode scan is K = 5. It is many orders of magnitude above the conservative tachyonic ceiling. The script independently reintegrates nine representative initial conditions and directly evolves the lowest tested adiabatic mode, K_i = 5, for both helicities. This is the most CS-sensitive mode in the tested band because the helicity correction to omega^2 scales as 1/K. For larger K, the 120-trajectory conservative envelope still places the tachyonic threshold many orders of magnitude below the band, and the first-order Born estimate is retained as a finite-interval perturbative diagnostic. The direct mode check compares the full CS evolution against a CS-free evolution on the same radion-pumped background and checks Wronskian conservation, the Bogoliubov identity, positive mode frequency, WKB adiabaticity, and agreement with the 120-trajectory envelope. CSV output is uploaded by CI.
 
-The level-one coupling is therefore far too small to produce a tachyonic instability in the tested band. A Born estimate is also recorded as a finite-band perturbative bound; it is not a replacement for the renormalized stress tensor.
+The level-one coupling is therefore far too small to produce a tachyonic instability in the tested band. A first-order Born amplitude estimate is recorded over the finite background interval; it is a perturbative estimate, not a bound on the exact Bogoliubov coefficient and not a replacement for the renormalized stress tensor.
 
 ## 5. What this result does and does not establish
 
