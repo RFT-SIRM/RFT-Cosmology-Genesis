@@ -26,6 +26,46 @@ jobs:
         run: python research/radion_wilson_entropy_mass_stability_2026-12-13.py
       - name: Reproduce conditional radion-kination radiation dilution
         run: python research/radion_kinetic_radiation_reheating_2026-12-15.py
+      - name: Reproduce KK tower accessibility and species cutoff
+        run: python research/kk_tower_species_cutoff_2026-12-15.py
+      - name: Reproduce massive KK fermion thermalization and adiabaticity audit
+        run: python research/kk_fermion_tower_thermalization_2026-12-15.py
+      - name: Reproduce conditional Dirac KK Bogoliubov mode scan
+        run: python research/dirac_kk_bogoliubov_kination_2026-12-15.py
+      - name: Reproduce Dirac KK adiabaticity on the actual radion FRW tracker
+        run: python research/radion_frw_dirac_kk_adiabaticity_2026-12-15.py
+      - name: Upload radion FRW Dirac KK adiabaticity diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: radion-frw-dirac-kk-adiabaticity
+          path: |
+            research/data/radion_frw_dirac_kk_adiabaticity_2026-12-15.csv
+            research/data/radion_frw_dirac_kk_adiabaticity_grid_2026-12-15.csv
+          if-no-files-found: warn
+      - name: Upload conditional Dirac KK Bogoliubov diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dirac-kk-bogoliubov-kination
+          path: |
+            research/data/dirac_kk_bogoliubov_modes_2026-12-15.csv
+            research/data/dirac_kk_bogoliubov_convergence_2026-12-15.csv
+          if-no-files-found: warn
+      - name: Upload massive KK fermion thermalization diagnostic
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kk-fermion-thermalization
+          path: research/data/kk_fermion_tower_thermalization_2026-12-15.csv
+          if-no-files-found: warn
+      - name: Upload KK tower species-cutoff diagnostic
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kk-tower-species-cutoff
+          path: research/data/kk_tower_species_cutoff_2026-12-15.csv
+          if-no-files-found: warn
       - name: Upload reproduced vector and entropy diagnostics
         if: always()
         uses: actions/upload-artifact@v4
