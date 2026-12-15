@@ -34,6 +34,17 @@ jobs:
         run: python research/dirac_kk_bogoliubov_kination_2026-12-15.py
       - name: Reproduce Dirac KK adiabaticity on the actual radion FRW tracker
         run: python research/radion_frw_dirac_kk_adiabaticity_2026-12-15.py
+      - name: Reproduce quantized Chern-Simons Wilson-line gauge-mode audit
+        run: python research/issue11_cs_axion_reheating_2026-12-15.py
+      - name: Upload quantized Chern-Simons gauge-mode diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: issue11-quantized-cs-gauge-mode-audit
+          path: |
+            research/data/issue11_cs_axion_reheating_2026-12-15.csv
+            research/data/issue11_cs_axion_reheating_summary_2026-12-15.csv
+          if-no-files-found: error
       - name: Upload radion FRW Dirac KK adiabaticity diagnostics
         if: always()
         uses: actions/upload-artifact@v4
