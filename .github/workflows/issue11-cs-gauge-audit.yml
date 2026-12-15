@@ -1,0 +1,61 @@
+name: Issue 11 quantized Chern-Simons gauge-mode audit
+
+on:
+  push:
+    branches:
+      - research/issue11-brane-anomaly-reheating-20261215
+    paths:
+      - '.github/workflows/issue11-cs-gauge-audit.yml'
+      - 'research/issue11_cs_axion_reheating_2026-12-15.py'
+      - 'research/ISSUE11_QUANTIZED_CS_WILSON_GAUGE_CHANNEL_2026-12-15.md'
+      - 'research/radion_wilson_twofield_nonlinear_2026-12-13.py'
+      - 'research/radion_wilson_transverse_stability_2026-12-12.py'
+      - 'research/radion_frw_h4_tracker_integration_2026-12-12.py'
+      - 'research/data/radion_wilson_nonlinear_initial_scan_2026-12-13.csv'
+      - 'research/data/radion_wilson_angular_momentum_audit_2026-12-13.csv'
+      - 'research/data/radion_frw_h4_tracker_2026-12-12.csv'
+      - 'requirements.txt'
+  pull_request:
+    paths:
+      - '.github/workflows/issue11-cs-gauge-audit.yml'
+      - 'research/issue11_cs_axion_reheating_2026-12-15.py'
+      - 'research/ISSUE11_QUANTIZED_CS_WILSON_GAUGE_CHANNEL_2026-12-15.md'
+      - 'research/radion_wilson_twofield_nonlinear_2026-12-13.py'
+      - 'research/radion_wilson_transverse_stability_2026-12-12.py'
+      - 'research/radion_frw_h4_tracker_integration_2026-12-12.py'
+      - 'research/data/radion_wilson_nonlinear_initial_scan_2026-12-13.csv'
+      - 'research/data/radion_wilson_angular_momentum_audit_2026-12-13.csv'
+      - 'research/data/radion_frw_h4_tracker_2026-12-12.csv'
+      - 'requirements.txt'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: issue11-cs-gauge-audit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gauge-mode-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install numerical dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Reproduce quantized Chern-Simons Wilson-line gauge-mode audit
+        run: python research/issue11_cs_axion_reheating_2026-12-15.py
+      - name: Upload quantized Chern-Simons gauge-mode diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: issue11-quantized-cs-gauge-mode-audit
+          path: |
+            research/data/issue11_cs_axion_reheating_2026-12-15.csv
+            research/data/issue11_cs_axion_reheating_summary_2026-12-15.csv
+          if-no-files-found: error
