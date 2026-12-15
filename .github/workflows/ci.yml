@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - research/issue11-brane-anomaly-reheating-20261215
   pull_request:
 
 jobs:
