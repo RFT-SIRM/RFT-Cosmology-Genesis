@@ -24,6 +24,8 @@ jobs:
         run: python research/radion_vector_zero_mode_production_2026-12-13.py
       - name: Reproduce covariant Wilson-line entropy stability scan
         run: python research/radion_wilson_entropy_mass_stability_2026-12-13.py
+      - name: Reproduce conditional radion-kination radiation dilution
+        run: python research/radion_kinetic_radiation_reheating_2026-12-15.py
       - name: Upload reproduced vector and entropy diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -35,4 +37,12 @@ jobs:
             research/data/radion_wilson_entropy_mass_summary_2026-12-13.csv
             research/data/radion_wilson_entropy_mode_evolution_2026-12-13.csv
             research/data/radion_wilson_entropy_mode_convergence_2026-12-13.csv
+          if-no-files-found: warn
+
+      - name: Upload radion kination radiation-dilution diagnostic
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: radion-kinetic-radiation-reheating
+          path: research/data/radion_kinetic_radiation_reheating_2026-12-15.csv
           if-no-files-found: warn
