@@ -16,7 +16,8 @@ SOLVER_PATH = ROOT / "research/issue11_source_free_nonlinear_turnaround_2026-12-
 DATA_DIR = ROOT / "research/data"
 PRIMARY_COUNT = 180
 LINEAR_COUNT = 12
-DEFAULT_MAX_STEP = 5.0e-2
+DEFAULT_MAX_STEP_N = 5.0e-3
+DEFAULT_MAX_STEP_TAU = 5.0e-3
 
 
 def load_solver():
@@ -74,13 +75,16 @@ def write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
         writer.writerows(rows)
 
 
-def refine_case(solver, system, case_id: int, parameters, max_step: float):
+def refine_case(solver, system, case_id: int, parameters,
+                max_step_N: float, max_step_tau: float):
     g4, X0, Z0, delta0 = parameters
     base_summary, base_profile, base_bundle = system.integrate(
-        X0, Z0, delta0, g4, case_id, max_step=max_step
+        X0, Z0, delta0, g4, case_id,
+        max_step=max_step_N, cosmic_max_step=max_step_tau,
     )
     _refined_summary, _refined_profile, refined_bundle = system.integrate(
-        X0, Z0, delta0, g4, case_id, max_step=max_step / 2.0
+        X0, Z0, delta0, g4, case_id,
+        max_step=max_step_N / 2.0, cosmic_max_step=max_step_tau / 2.0,
     )
     base_result = base_bundle["result"]
     refined_result = refined_bundle["result"]
@@ -88,7 +92,7 @@ def refine_case(solver, system, case_id: int, parameters, max_step: float):
     comparison_tau = np.linspace(0.0, tau_common, 201)
     base_states = base_result.sol(comparison_tau)
     refined_states = refined_result.sol(comparison_tau)
-    state_scale = np.maximum(1.0, np.max(np.abs(base_states), axis=1))
+    state_scale = np.maximum(1.0, np.max(np.abs(base_states, axis=1)))
     state_error = float(np.max(
         np.abs(base_states - refined_states) / state_scale[:, None]
     ))
@@ -110,7 +114,6 @@ def refine_case(solver, system, case_id: int, parameters, max_step: float):
         )
     finite_errors = [v for v in event_errors.values() if math.isfinite(v)]
     max_event_error = max(finite_errors, default=0.0)
-
     if (
         state_error > solver.STEP_REFINEMENT_TOLERANCE
         or phase_error > solver.STEP_REFINEMENT_PHASE_TOLERANCE
@@ -121,15 +124,16 @@ def refine_case(solver, system, case_id: int, parameters, max_step: float):
             f"state={state_error:.3e}, phase={phase_error:.3e}, "
             f"event_time={max_event_error:.3e}"
         )
-
     refinement_row = {
         "case_index": "STEP_REFINEMENT_1" if case_id == 23 else "STEP_REFINEMENT_2",
         "g4_prime": g4,
         "X_initial": X0,
         "Z_initial": Z0,
         "phase_offset_initial": delta0,
-        "baseline_max_step": max_step,
-        "refined_max_step": max_step / 2.0,
+        "baseline_max_step_N": max_step_N,
+        "refined_max_step_N": max_step_N / 2.0,
+        "baseline_max_step_tau": max_step_tau,
+        "refined_max_step_tau": max_step_tau / 2.0,
         "maximum_state_relative_error": state_error,
         "maximum_phase_absolute_error": phase_error,
         "first_potential_zero_time_relative_error": event_errors["potential"],
@@ -143,12 +147,17 @@ def refine_case(solver, system, case_id: int, parameters, max_step: float):
     return base_summary, base_profile, refinement_row
 
 
-def run_one_case(case_id: int, max_step: float, output_dir: Path) -> None:
-    if not math.isfinite(max_step) or max_step <= 0.0:
-        raise ValueError(f"max_step must be finite and positive, got {max_step}")
+def run_one_case(case_id: int, max_step_N: float, max_step_tau: float,
+                 output_dir: Path) -> None:
+    if not (math.isfinite(max_step_N) and max_step_N > 0.0):
+        raise ValueError(f"max_step_N must be finite and positive, got {max_step_N}")
+    if not (math.isfinite(max_step_tau) and max_step_tau > 0.0):
+        raise ValueError(f"max_step_tau must be finite and positive, got {max_step_tau}")
     solver = load_solver()
     system, _source_free, _frw = load_system(solver)
-    solver.MAX_STEP = max_step
+    # The small-amplitude entropy equation is integrated in cosmic time.
+    solver.MAX_STEP = max_step_tau
+    solver.COSMIC_MAX_STEP = max_step_tau
     summaries: list[dict[str, Any]] = []
     profiles: list[dict[str, Any]] = []
 
@@ -158,11 +167,12 @@ def run_one_case(case_id: int, max_step: float, output_dir: Path) -> None:
         summary, profile, refinement_row = None, None, None
         if case_id in (23, 176):
             summary, profile, refinement_row = refine_case(
-                solver, system, case_id, params, max_step
+                solver, system, case_id, params, max_step_N, max_step_tau
             )
         else:
             summary, profile, _bundle = system.integrate(
-                X0, Z0, delta0, g4, case_id, max_step=max_step
+                X0, Z0, delta0, g4, case_id,
+                max_step=max_step_N, cosmic_max_step=max_step_tau,
             )
         summaries.append(summary)
         profiles.extend(profile)
@@ -177,14 +187,18 @@ def run_one_case(case_id: int, max_step: float, output_dir: Path) -> None:
         xi = solver.X_VALUES.index(X0)
         zi = solver.Z_VALUES.index(z0)
         di = solver.PHASE_OFFSETS.index(delta0)
-        background_case_id = ((gi * len(solver.X_VALUES) + xi)
-                              * len(solver.Z_VALUES) + zi) * len(solver.PHASE_OFFSETS) + di + 1
+        background_case_id = (
+            ((gi * len(solver.X_VALUES) + xi) * len(solver.Z_VALUES) + zi)
+            * len(solver.PHASE_OFFSETS) + di + 1
+        )
         _background_summary, _background_profile, background = system.integrate(
-            X0, z0, delta0, g4, background_case_id, max_step=max_step
+            X0, z0, delta0, g4, background_case_id,
+            max_step=max_step_N, cosmic_max_step=max_step_tau,
         )
         small_summary, small_profile, small = system.integrate(
             X0, 0.0, solver.SMALL_PHASE_AMPLITUDE, g4,
-            case_id, linear_validation=True, max_step=max_step,
+            case_id, linear_validation=True,
+            max_step=max_step_N, cosmic_max_step=max_step_tau,
         )
         tau_final = min(
             float(background["result"].t[-1]),
@@ -232,10 +246,17 @@ def run_one_case(case_id: int, max_step: float, output_dir: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case-id", type=int, required=True, choices=range(1, 193))
-    parser.add_argument("--max-step", type=float, default=DEFAULT_MAX_STEP)
+    parser.add_argument(
+        "--max-step", type=float, default=DEFAULT_MAX_STEP_N,
+        help="Maximum integration step in e-fold time N=ln(a).",
+    )
+    parser.add_argument(
+        "--cosmic-max-step", type=float, default=DEFAULT_MAX_STEP_TAU,
+        help="Maximum integration step in dimensionless cosmic time tau=H_ref*t.",
+    )
     parser.add_argument("--output-dir", type=Path, default=DATA_DIR)
     args = parser.parse_args()
-    run_one_case(args.case_id, args.max_step, args.output_dir)
+    run_one_case(args.case_id, args.max_step, args.cosmic_max_step, args.output_dir)
 
 
 if __name__ == "__main__":

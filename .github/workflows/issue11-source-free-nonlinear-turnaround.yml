@@ -80,7 +80,7 @@ jobs:
       - name: Compile single-case runner and merger
         run: python -m py_compile research/run_issue11_source_free_nonlinear_case_2026-12-16.py research/merge_issue11_source_free_nonlinear_shards_2026-12-16.py
       - name: Run one deterministic nonlinear trajectory
-        run: python research/run_issue11_source_free_nonlinear_case_2026-12-16.py --case-id "${{ matrix.case_id }}" --max-step 0.05
+        run: python research/run_issue11_source_free_nonlinear_case_2026-12-16.py --case-id "${{ matrix.case_id }}" --max-step 0.005 --cosmic-max-step 0.005
       - name: Upload trajectory diagnostics
         if: always()
         uses: actions/upload-artifact@v4
