@@ -30,12 +30,12 @@ R = 0.005
 M4 = 2.435e18
 M_CHARGED = 1.0e10
 G4_VALUES = (1.0e-8, math.sqrt(1.0e-15), 1.0e-7)
-X_INITIAL = 10.0
+INITIAL_X_FACTOR = 1.02
 X_VALUES = (-0.20, 0.10, 0.40, 0.70)
 Z_VALUES = (-0.02, 0.0, 0.02)
 PHASE_OFFSETS = (-1.0, -0.3, 0.0, 0.3, 1.0)
 N_MAX = 8.0
-PROFILE_POINTS = 201
+PROFILE_POINTS = 801
 RTOL = 5.0e-9
 ATOL = 2.0e-11
 MAX_STEP = 0.005
@@ -98,6 +98,74 @@ def wrap_phase(theta: float) -> float:
     return math.atan2(math.sin(theta - math.pi), math.cos(theta - math.pi))
 
 
+def derivative_consistency_audit(frw, x_samples: tuple[float, ...]) -> dict[str, float]:
+    """Cross-check the local potential series against the repository source."""
+    max_source = 0.0
+    max_x_fd = 0.0
+    max_theta_fd = 0.0
+    max_reflection = 0.0
+    theta_offsets = (-1.0, -0.3, 0.0, 0.3, 1.0)
+
+    def relative_error(a: float, b: float, floor: float = 1e-12) -> float:
+        return abs(a - b) / max(abs(a), abs(b), floor)
+
+    for x in x_samples:
+        for delta in theta_offsets:
+            theta = math.pi + delta
+            local = series_full(float(x), theta)
+            source = frw.series_bundle(float(x), theta)
+            max_source = max(
+                max_source,
+                relative_error(local[0], float(source[0])),
+                relative_error(local[1], float(source[1])),
+                relative_error(local[3], float(source[3])),
+            )
+
+            hx = max(1e-7, 2e-5 * float(x))
+            ux_fd = (
+                potential_bundle(frw, float(x) + hx, theta)[0]
+                - potential_bundle(frw, float(x) - hx, theta)[0]
+            ) / (2.0 * hx)
+            ux_local = potential_bundle(frw, float(x), theta)[1]
+            max_x_fd = max(max_x_fd, relative_error(ux_local, ux_fd, 1e-11))
+
+            if abs(delta) > 1e-8:
+                ht = 2e-5
+                ut_fd = (
+                    series_full(float(x), theta + ht)[0]
+                    - series_full(float(x), theta - ht)[0]
+                ) / (2.0 * ht)
+                max_theta_fd = max(
+                    max_theta_fd,
+                    relative_error(local[2], ut_fd, 1e-11),
+                )
+
+            reflected = series_full(float(x), math.pi - delta)
+            U_plus = potential_bundle(frw, float(x), theta)[0]
+            U_minus = potential_bundle(frw, float(x), math.pi - delta)[0]
+            Utheta_plus = local[2]
+            Utheta_minus = reflected[2]
+            max_reflection = max(
+                max_reflection,
+                relative_error(U_plus, U_minus, 1e-12),
+                relative_error(Utheta_plus, -Utheta_minus, 1e-12),
+            )
+
+    result = {
+        "source_series_relative_residual": max_source,
+        "x_derivative_finite_difference_relative_residual": max_x_fd,
+        "theta_derivative_finite_difference_relative_residual": max_theta_fd,
+        "potential_reflection_relative_residual": max_reflection,
+    }
+    if max_source > 2e-8:
+        raise ArithmeticError(f"Local winding series differs from source implementation: {result}")
+    if max_x_fd > 2e-5 or max_theta_fd > 2e-5:
+        raise ArithmeticError(f"Potential derivative finite-difference audit failed: {result}")
+    if max_reflection > 2e-8:
+        raise ArithmeticError(f"Potential reflection audit failed: {result}")
+    return result
+
+
 def make_rhs(frw, g4: float):
     m4 = float(frw.M4)
     mpsi = float(frw.M_CHARGED)
@@ -139,9 +207,9 @@ def make_rhs(frw, g4: float):
     return rhs
 
 
-def integrate_case(frw, x_lower: float, x_upper: float, g4: float,
+def integrate_case(frw, x_lower: float, x_upper: float, x_initial: float, g4: float,
                   X0: float, Z0: float, delta0: float, case_index: int):
-    x0 = X_INITIAL
+    x0 = x_initial
     theta0 = math.pi + delta0
     u0 = math.log(x0)
     U0 = potential_bundle(frw, x0, theta0)[0]
@@ -211,6 +279,7 @@ def integrate_case(frw, x_lower: float, x_upper: float, g4: float,
             "initial_phase_offset": delta0,
             "N": float(n_grid[i]),
             "x": float(x[i]),
+            "inside_local_H4_tracker_window": bool(x_lower <= x[i] <= x_upper),
             "theta_unwrapped": float(theta[i]),
             "delta_theta_to_pi": wrap_phase(float(theta[i])),
             "X": float(X[i]),
@@ -265,6 +334,8 @@ def integrate_case(frw, x_lower: float, x_upper: float, g4: float,
         "x_final": float(x[-1]),
         "final_phase_offset_to_pi": wrap_phase(float(theta[-1])),
         "phase_drift_radians": float(theta[-1] - theta0),
+        "phase_turns": float((theta[-1] - theta0) / (2.0 * math.pi)),
+        "N_exit_local_H4_tracker_window": float(n_grid[np.flatnonzero(x > x_upper)[0]]) if np.any(x > x_upper) else "",
         "w_scalar_initial": float(w_scalar[0]),
         "w_scalar_final": float(w_scalar[-1]),
         "w_scalar_min": float(np.min(w_scalar)),
@@ -274,8 +345,8 @@ def integrate_case(frw, x_lower: float, x_upper: float, g4: float,
         "radiation_like_sampled_first_N": radiation_like_start,
         "radiation_like_sampled_last_N": radiation_like_end,
         "radiation_like_first_to_last_span_N_not_assumed_contiguous": radiation_like_span,
-        "mtheta_potential_over_H_initial": math.sqrt(max(float(rows[0]["mtheta_potential2_over_H2"]), 0.0)),
-        "mtheta_potential_over_H_final": math.sqrt(max(float(rows[-1]["mtheta_potential2_over_H2"]), 0.0)),
+        "mtheta_potential2_over_H2_initial": float(rows[0]["mtheta_potential2_over_H2"]),
+        "mtheta_potential2_over_H2_final": float(rows[-1]["mtheta_potential2_over_H2"]),
         "phase_barrier_fraction_initial": float(rows[0]["phase_barrier_fraction"]),
         "phase_barrier_fraction_final": float(rows[-1]["phase_barrier_fraction"]),
         "friedmann_max_abs_residual": friedmann_max,
@@ -341,12 +412,22 @@ def main() -> None:
     frw = load_reference_module()
     x_h4 = float(frw.find_h4_threshold())
     _x_zero, x_lower, x_upper = frw.find_window(R, x_h4)
-    if not (x_lower < X_INITIAL < x_upper):
+    x_initial = x_lower * INITIAL_X_FACTOR
+    if not (x_lower < x_initial < x_upper):
         raise ArithmeticError("The source-free initial x is outside the selected H4/tracker window.")
 
     print("SOURCE-FREE RADION/WILSON-LINE FRW AUDIT")
     print(f"r = {R:.6g}; x window = [{x_lower:.9f}, {x_upper:.9f}]")
-    print(f"initial x = {X_INITIAL:.9f}; no radiation fluid is included")
+    print(f"initial x = {x_initial:.9f} ({INITIAL_X_FACTOR:.4f} x_lower); no radiation fluid is included")
+    initial_barrier = abs(
+        potential_bundle(frw, x_initial, math.pi + 1.0)[0]
+        - potential_bundle(frw, x_initial, math.pi)[0]
+    ) / abs(potential_bundle(frw, x_initial, math.pi)[0])
+    print(f"initial phase-barrier fraction at |delta theta|=1: {initial_barrier:.9e}")
+    derivative_audit = derivative_consistency_audit(
+        frw, (x_initial, math.sqrt(x_initial * x_upper), x_upper)
+    )
+    print(f"potential derivative/source audit max relative residual: {max(derivative_audit.values()):.9e}")
     lambda_values = []
     for x in np.linspace(x_lower, x_upper, 101):
         U, Ux, _Ut, _Utt = potential_bundle(frw, float(x), math.pi)
@@ -370,7 +451,7 @@ def main() -> None:
                 for delta0 in PHASE_OFFSETS:
                     case_index += 1
                     summary, profile = integrate_case(
-                        frw, x_lower, x_upper, g4, X0, Z0, delta0, case_index
+                        frw, x_lower, x_upper, x_initial, g4, X0, Z0, delta0, case_index
                     )
                     if summary["friedmann_max_abs_residual"] > FRIEDMANN_TOLERANCE:
                         raise ArithmeticError(f"Friedmann residual failed in case {case_index}.")
@@ -419,7 +500,8 @@ def main() -> None:
     print(f"completed trajectories: {len(summary_rows)}")
     print(f"w_scalar_final range: [{min(w_finals):.9e}, {max(w_finals):.9e}]")
     print(f"radiation-like total e-fold measure max: {max(rad_durations):.9e}")
-    print(f"potential-only angular curvature/H^2 range: [{min(signed_m2):.9e}, {max(signed_m2):.9e}]")
+    print(f"signed potential-only angular curvature/H^2 range: [{min(signed_m2):.9e}, {max(signed_m2):.9e}]")
+    print(f"mean initial phase-barrier fraction: {np.mean([float(r['phase_barrier_fraction_initial']) for r in summary_rows]):.9e}")
     print(f"reflection audit max residual: {reflection_max:.9e}")
     print(f"Friedmann max residual: {max(float(r['friedmann_max_abs_residual']) for r in summary_rows):.9e}")
     print(f"integrated continuity max residual: {max(float(r['scalar_continuity_integral_max_abs_residual']) for r in summary_rows):.9e}")
