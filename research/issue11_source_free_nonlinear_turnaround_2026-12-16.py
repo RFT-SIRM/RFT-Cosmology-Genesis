@@ -111,25 +111,31 @@ class SourceFreeSystem:
     def initial_state(self, X0: float, Z0: float, delta0: float, g4: float):
         x0 = self.x_initial
         theta0 = math.pi + delta0
-        y20_reference = 1.0 - X0 * X0
+        kinetic_fraction0 = X0 * X0 + Z0 * Z0
+        y20_reference = 1.0 - kinetic_fraction0
         if y20_reference <= 0.0:
-            raise ArithmeticError(f"Invalid reference potential fraction for X0={X0}.")
+            raise ArithmeticError(
+                f"Invalid reference potential fraction for X0={X0}, Z0={Z0}."
+            )
         V_reference = self.potential(x0, math.pi)["V"]
         if V_reference <= 0.0:
             raise ArithmeticError("The reference theta=pi initial potential is non-positive.")
-        H_ref = math.sqrt(V_reference / (3.0 * self.M4**2 * y20_reference))
+        # One common H_ref is used for every trajectory. The actual initial
+        # Hubble rate is then reconstructed from the scalar-only constraint.
+        H_ref = math.sqrt(V_reference / (3.0 * self.M4**2))
         initial_potential = self.potential(x0, theta0)["V"]
         if initial_potential <= 0.0:
             raise ArithmeticError(
-                f"Non-positive initial potential: X0={X0}, delta0={delta0}"
+                f"Non-positive initial potential: X0={X0}, Z0={Z0}, delta0={delta0}"
             )
         v0 = initial_potential / (3.0 * self.M4**2 * H_ref**2)
-        q0 = float(X0)
-        p0 = float(Z0)
-        h0_sq = q0 * q0 + p0 * p0 + v0
+        h0_sq = v0 / y20_reference
         if h0_sq <= 0.0:
             raise ArithmeticError("Initial Friedmann constraint gives H0^2 <= 0.")
         h0 = math.sqrt(h0_sq)
+        # Preserve the requested physical X0 and Z0: q/h=X0 and p/h=Z0.
+        q0 = float(X0) * h0
+        p0 = float(Z0) * h0
         # State: u, theta, q, p, h, N, integrated torque on comoving angular momentum.
         y0 = np.array([
             math.log(x0), theta0, q0, p0, h0, 0.0, 0.0
@@ -263,8 +269,6 @@ class SourceFreeSystem:
 
         initial_f = self.geometry(x0, g4)
         initial_j = initial_f * float(initial[3])
-        momentum_values = []
-        torque_values = []
 
         for i, tau in enumerate(sample_tau):
             state = states[:, i]
@@ -292,8 +296,6 @@ class SourceFreeSystem:
             )
 
             j = math.exp(3.0 * Ni) * f * pi
-            momentum_values.append(j)
-            torque_values.append(float(torque_i))
             momentum_error = j - initial_j - float(torque_i)
             momentum_scale = max(
                 abs(j), abs(initial_j), abs(float(torque_i)), 1e-30
