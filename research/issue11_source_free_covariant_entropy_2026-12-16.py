@@ -408,6 +408,24 @@ def integrate_entropy_modes(background: dict[str, Any], mass: dict[str, Any],
     )
     phase_max_index = int(np.argmax(np.abs(phase_transfer)))
     sigma_max_index = int(np.argmax(transfer_sigma_max))
+    negative_mass_indices = np.flatnonzero(mass_spline(N_out) < 0.0)
+    negative_frequency_indices = np.flatnonzero(omega2_out < 0.0)
+    first_negative_mass_N = (
+        float(N_out[int(negative_mass_indices[0])])
+        if len(negative_mass_indices) else float("nan")
+    )
+    last_negative_mass_N = (
+        float(N_out[int(negative_mass_indices[-1])])
+        if len(negative_mass_indices) else float("nan")
+    )
+    first_negative_frequency_N = (
+        float(N_out[int(negative_frequency_indices[0])])
+        if len(negative_frequency_indices) else float("nan")
+    )
+    last_negative_frequency_N = (
+        float(N_out[int(negative_frequency_indices[-1])])
+        if len(negative_frequency_indices) else float("nan")
+    )
     summary = {
         "background_case": int(background["case_index"]),
         "X_initial": X0,
@@ -422,8 +440,12 @@ def integrate_entropy_modes(background: dict[str, Any], mass: dict[str, Any],
         "m_s2_over_H2_max": float(np.max(mass_spline(N_out))),
         "N_at_min_m_s2_over_H2": float(N_out[int(np.argmin(mass_spline(N_out)))]),
         "m_s2_negative_total_efolds": negative_mass_efolds,
+        "first_N_with_m_s2_negative": first_negative_mass_N,
+        "last_N_with_m_s2_negative": last_negative_mass_N,
         "omega2_over_H2_min": float(np.min(omega2_out)),
         "omega2_negative_total_efolds": negative_frequency_efolds,
+        "first_N_with_omega2_negative": first_negative_frequency_N,
+        "last_N_with_omega2_negative": last_negative_frequency_N,
         "K_initial": float(kappa0),
         "K_final_actual": float(kappa_out[-1]),
         "phase_transfer_final": float(phase_transfer[-1]),
@@ -528,7 +550,13 @@ def main() -> None:
                 "background_case": background["case_index"],
                 "X_initial": background["X0"],
                 "g4_prime": float(g4),
+                "background_N_duration": float(background["N_end"]),
+                "background_X_final": float(background["X_end"]),
+                "background_w_scalar_final": float(background["w_end"]),
+                "background_friedmann_max_abs_residual": float(background["friedmann_max"]),
+                "background_continuity_max_abs_residual": float(background["continuity_max"]),
                 "m_s2_over_H2_min": float(np.min(mass["mass_over_H2"])),
+                "first_N_with_m_s2_negative": float(background["N"][np.flatnonzero(mass["mass_over_H2"] < 0.0)[0]]) if np.any(mass["mass_over_H2"] < 0.0) else float("nan"),
                 "m_s2_over_H2_max": float(np.max(mass["mass_over_H2"])),
                 "angular_term_initial": float(mass["angular_over_H2"][0]),
                 "connection_term_initial": float(mass["connection_over_H2"][0]),
