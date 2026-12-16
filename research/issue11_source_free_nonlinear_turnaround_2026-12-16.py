@@ -41,7 +41,7 @@ TAU_MAX = 1.0e7
 
 RTOL = 2.0e-9
 ATOL = 2.0e-11
-MAX_STEP = 5.0e-3
+MAX_STEP = 2.5e-2  # checked against 5.0e-3 with tight solver tolerances
 PROFILE_POINTS = 401
 
 FRIEDMANN_TOLERANCE = 3.0e-7
@@ -50,6 +50,8 @@ ANGULAR_MOMENTUM_TOLERANCE = 3.0e-5
 REFLECTION_TOLERANCE = 2.0e-6
 LINEAR_VALIDATION_TOLERANCE = 2.0e-5
 SMALL_PHASE_AMPLITUDE = 1.0e-5
+STEP_REFINEMENT_TOLERANCE = 1.0e-5
+STEP_REFINEMENT_PHASE_TOLERANCE = 1.0e-4
 
 BETA = math.sqrt(2.0 / 3.0)
 SQRT6 = math.sqrt(6.0)
@@ -239,7 +241,8 @@ class SourceFreeSystem:
         )
 
     def integrate(self, X0: float, Z0: float, delta0: float, g4: float,
-                  case_index: int, linear_validation: bool = False):
+                  case_index: int, linear_validation: bool = False,
+                  max_step: float = MAX_STEP):
         initial, H_ref = self.initial_state(X0, Z0, delta0, g4)
         x0 = math.exp(float(initial[0]))
         events = self.events(x0)
@@ -250,7 +253,7 @@ class SourceFreeSystem:
             method="DOP853",
             rtol=RTOL,
             atol=np.array([2e-11, 2e-11, 2e-12, 2e-12, 2e-12, 2e-11, 2e-12]),
-            max_step=MAX_STEP,
+            max_step=max_step,
             dense_output=True,
             events=events,
         )
@@ -431,6 +434,7 @@ class SourceFreeSystem:
         solution_bundle = {
             "result": result, "H_ref": H_ref, "g4": g4, "X0": X0,
             "x0": x0, "initial": initial.copy(), "summary": summary,
+            "max_step": max_step,
         }
         return summary, profile_rows, solution_bundle
 
@@ -496,6 +500,7 @@ def main() -> None:
     profiles: list[dict[str, Any]] = []
     bundles: dict[tuple, dict[str, Any]] = {}
     case_index = 0
+    expected_primary = len(G4_VALUES) * len(X_VALUES) * len(Z_VALUES) * len(PHASE_OFFSETS)
 
     for g4 in G4_VALUES:
         for X0 in X_VALUES:
@@ -509,6 +514,96 @@ def main() -> None:
                     profiles.extend(profile)
                     key = (float(g4), float(X0), float(Z0), float(delta0))
                     bundles[key] = bundle
+                    print(
+                        f"[{case_index}/{expected_primary}] g4={g4:.6g}, X0={X0:+.2f}, "
+                        f"Z0={Z0:+.2f}, delta0={delta0:+.2f}; "
+                        f"tau={summary['tau_final_Href_t']:.6g}, "
+                        f"steps={summary['solver_steps']}, "
+                        f"V0={summary['potential_zero_crossings']}, "
+                        f"H0={summary['hubble_zero_crossings']}, "
+                        f"end={summary['termination']}",
+                        flush=True,
+                    )
+                    if case_index % 10 == 0 or case_index == expected_primary:
+                        write_csv(SUMMARY_OUT, summaries)
+                        write_csv(PROFILE_OUT, profiles)
+                        print(
+                            f"checkpoint saved: {case_index}/{expected_primary} trajectories",
+                            flush=True,
+                        )
+
+    # Refine the maximum step independently on one straight and one rotating
+    # trajectory. The tolerances stay fixed; only the step ceiling is halved.
+    step_refinement_rows = []
+    refinement_cases = (
+        (float(G4_VALUES[0]), 0.10, 0.0, 0.0),
+        (float(G4_VALUES[-1]), 0.70, 0.02, -1.0),
+    )
+    for refinement_index, key in enumerate(refinement_cases, start=1):
+        g4, X0, Z0, delta0 = key
+        base_bundle = bundles[key]
+        _refined_summary, _refined_profile, refined_bundle = system.integrate(
+            X0, Z0, delta0, g4, expected_primary + refinement_index,
+            max_step=MAX_STEP / 2.0,
+        )
+        base_result = base_bundle["result"]
+        refined_result = refined_bundle["result"]
+        tau_common = min(float(base_result.t[-1]), float(refined_result.t[-1]))
+        comparison_tau = np.linspace(0.0, tau_common, 201)
+        base_states = base_result.sol(comparison_tau)
+        refined_states = refined_result.sol(comparison_tau)
+        state_scale = np.maximum(1.0, np.max(np.abs(base_states), axis=1))
+        state_relative_error = float(np.max(
+            np.abs(base_states - refined_states) / state_scale[:, None]
+        ))
+        phase_absolute_error = float(np.max(
+            np.abs(base_states[1] - refined_states[1])
+        ))
+        event_time_errors = {}
+        for event_index, event_name in ((0, "potential"), (1, "hubble")):
+            base_events = base_result.t_events[event_index]
+            refined_events = refined_result.t_events[event_index]
+            if len(base_events) != len(refined_events):
+                raise ArithmeticError(
+                    f"Step refinement changed the number of {event_name}=0 events "
+                    f"for {key}: {len(base_events)} versus {len(refined_events)}"
+                )
+            event_time_errors[event_name] = (
+                abs(float(base_events[0]) - float(refined_events[0]))
+                / max(1.0, abs(float(base_events[0])))
+                if len(base_events) else float("nan")
+            )
+        finite_event_errors = [
+            value for value in event_time_errors.values() if math.isfinite(value)
+        ]
+        max_event_time_error = max(finite_event_errors, default=0.0)
+        step_refinement_rows.append({
+            "g4_prime": g4,
+            "X_initial": X0,
+            "Z_initial": Z0,
+            "phase_offset_initial": delta0,
+            "baseline_max_step": MAX_STEP,
+            "refined_max_step": MAX_STEP / 2.0,
+            "maximum_state_relative_error": state_relative_error,
+            "maximum_phase_absolute_error": phase_absolute_error,
+            "first_potential_zero_time_relative_error": event_time_errors["potential"],
+            "first_hubble_zero_time_relative_error": event_time_errors["hubble"],
+        })
+        if (
+            state_relative_error > STEP_REFINEMENT_TOLERANCE
+            or phase_absolute_error > STEP_REFINEMENT_PHASE_TOLERANCE
+            or max_event_time_error > STEP_REFINEMENT_TOLERANCE
+        ):
+            raise ArithmeticError(
+                f"Nonlinear step-refinement convergence failed for {key}: "
+                f"state={state_relative_error:.3e}, phase={phase_absolute_error:.3e}, "
+                f"event_time={max_event_time_error:.3e}"
+            )
+        print(
+            f"step refinement {refinement_index}: state={state_relative_error:.3e}, "
+            f"phase={phase_absolute_error:.3e}, event_time={max_event_time_error:.3e}",
+            flush=True,
+        )
 
     # Additional infinitesimal-displacement cases validate the nonlinear
     # integrator against the covariant linear entropy equation on each
@@ -618,7 +713,33 @@ def main() -> None:
         "max_angular_momentum_residual": max(float(r["canonical_angular_momentum_torque_max_relative_residual"]) for r in summaries if "canonical_angular_momentum_torque_max_relative_residual" in r),
         "max_reflection_residual": reflection_max,
         "max_small_amplitude_linear_error": max(float(r["maximum_linear_vs_nonlinear_relative_error"]) for r in linear_validation_rows),
+        "max_step_refinement_relative_error": max(
+            float(r["maximum_state_relative_error"]) for r in step_refinement_rows
+        ),
+        "max_step_refinement_phase_absolute_error": max(
+            float(r["maximum_phase_absolute_error"]) for r in step_refinement_rows
+        ),
+        "max_step_refinement_event_time_relative_error": max(
+            max(
+                float(r[name]) for name in (
+                    "first_potential_zero_time_relative_error",
+                    "first_hubble_zero_time_relative_error",
+                ) if math.isfinite(float(r[name]))
+            ) if any(
+                math.isfinite(float(r[name])) for name in (
+                    "first_potential_zero_time_relative_error",
+                    "first_hubble_zero_time_relative_error",
+                )
+            ) else 0.0
+            for r in step_refinement_rows
+        ),
     }
+
+    for refinement_index, row in enumerate(step_refinement_rows, start=1):
+        summaries.append({
+            "case_index": f"STEP_REFINEMENT_{refinement_index}",
+            **row,
+        })
 
     # Add a global metadata row; all trajectory rows remain individually identifiable.
     global_row = {
@@ -640,6 +761,8 @@ def main() -> None:
     print(f"maximum angular momentum/torque residual: {summary_global['max_angular_momentum_residual']:.9e}")
     print(f"maximum reflection residual: {reflection_max:.9e}")
     print(f"maximum small-amplitude linear comparison error: {summary_global['max_small_amplitude_linear_error']:.9e}")
+    print(f"maximum step-refinement state error: {summary_global['max_step_refinement_relative_error']:.9e}")
+    print(f"maximum step-refinement event-time error: {summary_global['max_step_refinement_event_time_relative_error']:.9e}")
     print(f"wrote {PROFILE_OUT}")
     print(f"wrote {SUMMARY_OUT}")
     print(
