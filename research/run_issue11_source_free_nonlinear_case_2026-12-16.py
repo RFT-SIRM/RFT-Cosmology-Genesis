@@ -266,14 +266,39 @@ def run_one_case(case_id: int, max_step_N: float, max_step_tau: float,
         nonlinear_ratio = (
             nonlinear_state[1] - math.pi
         ) / solver.SMALL_PHASE_AMPLITUDE
-        error = float(
-            np.max(np.abs(nonlinear_ratio - linear_ratio))
-            / max(1.0, float(np.max(np.abs(linear_ratio))))
-        )
+        difference = np.abs(nonlinear_ratio - linear_ratio)
+        normalization = max(1.0, float(np.max(np.abs(linear_ratio))))
+        error = float(np.max(difference)/normalization)
         if error > solver.LINEAR_VALIDATION_TOLERANCE:
+            worst_index = int(np.argmax(difference))
+            worst_tau = float(sample_tau[worst_index])
+            background_state = np.asarray(background["result"].sol(worst_tau), dtype=float)
+            small_state = np.asarray(small["result"].sol(worst_tau), dtype=float)
+            diagnostics = (
+                f"tau={worst_tau:.9g}, tau_final={tau_final:.9g}, "
+                f"tau_switch_background={background['tau_switch']:.9g}, "
+                f"tau_switch_small={small['tau_switch']:.9g}, "
+                f"background_h={float(background_state[4]):.9g}, "
+                f"small_h={float(small_state[4]):.9g}, "
+                f"background_theta={float(background_state[1]):.12g}, "
+                f"small_theta_ratio={float(nonlinear_ratio[worst_index]):.12g}, "
+                f"linear_ratio={float(linear_ratio[worst_index]):.12g}, "
+                f"pointwise_error={float(difference[worst_index]):.6e}, "
+                f"background_cosmic_steps={background['summary']['cosmic_solver_steps']}, "
+                f"small_cosmic_steps={small['summary']['cosmic_solver_steps']}"
+            )
+            selected = sorted(set((
+                0, len(sample_tau)//4, len(sample_tau)//2,
+                3*len(sample_tau)//4, len(sample_tau)-1, worst_index,
+            )))
+            samples = "; ".join(
+                f"i={i}:tau={sample_tau[i]:.6g},linear={linear_ratio[i]:.6g},"
+                f"nonlinear={nonlinear_ratio[i]:.6g}"
+                for i in selected
+            )
             raise ArithmeticError(
                 f"Small-amplitude nonlinear/linear comparison failed for case "
-                f"{case_id}: {error:.3e}"
+                f"{case_id}: {error:.3e}; {diagnostics}; samples=[{samples}]"
             )
         summaries.append(small_summary)
         summaries.append({
