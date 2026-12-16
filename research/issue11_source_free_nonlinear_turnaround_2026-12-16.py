@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import importlib.util
 import math
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +58,88 @@ BETA = math.sqrt(2.0 / 3.0)
 SQRT6 = math.sqrt(6.0)
 TAU_PI = 2.0 * math.pi
 
+# Cache immutable winding-number arrays by truncation length. The neutral
+# sector has theta=0 exactly, so its trigonometric factors are identically
+# (cos,sin)=(1,0); evaluating those arrays is unnecessary.
+@lru_cache(maxsize=256)
+def _winding_arrays(nmax: int):
+    n = np.arange(1, nmax + 1, dtype=float)
+    return n, n**3, n**5
+
+
+def _series_full_cached(x: float, theta: float):
+    """The reference charged winding series with cached integer powers."""
+    if x <= 0.0:
+        raise ValueError("The compactification parameter x must be positive.")
+    theta = math.remainder(theta, TAU_PI)
+    nmax = max(64, math.ceil(45.0 / x))
+    n, n3, n5 = _winding_arrays(nmax)
+    y = n * x
+    exponential = np.exp(-y)
+    cosine = np.cos(n * theta)
+    sine = np.sin(n * theta)
+    a_n = exponential * (1.0 + y + y * y / 3.0) / n5
+    p = float(np.sum(a_n * cosine))
+    p_x = float(np.sum(
+        -x * (1.0 + y) * exponential * cosine / (3.0 * n3)
+    ))
+    p_theta = float(np.sum(-n * a_n * sine))
+    p_thetatheta = float(np.sum(-n * n * a_n * cosine))
+    if abs(math.sin(theta)) < 1e-14:
+        p_theta = 0.0
+    return p, p_x, p_theta, p_thetatheta
+
+
+def _series_neutral_cached(x: float):
+    """Exact theta=0 specialization of the reference winding series."""
+    if x <= 0.0:
+        raise ValueError("The compactification parameter x must be positive.")
+    nmax = max(64, math.ceil(45.0 / x))
+    n, n3, n5 = _winding_arrays(nmax)
+    y = n * x
+    exponential = np.exp(-y)
+    a_n = exponential * (1.0 + y + y * y / 3.0) / n5
+    p = float(np.sum(a_n))
+    p_x = float(np.sum(
+        -x * (1.0 + y) * exponential / (3.0 * n3)
+    ))
+    return p, p_x
+
+
+def _potential_bundle_cached(frw, source_free, x: float, theta: float):
+    charged = _series_full_cached(float(x), float(theta))
+    ratio = float(source_free.R)
+    neutral = _series_neutral_cached(ratio * float(x))
+    U = -2.0 * float(frw.ZETA5) + charged[0] + 4.0 * neutral[0]
+    U_x = charged[1] + 4.0 * ratio * neutral[1]
+    return U, U_x, charged[2], charged[3]
+
+
+def potential_kernel_consistency_audit(
+    frw, source_free, x_min: float, x_max: float
+) -> float:
+    """Require the optimized kernel to match the reference to <= 1e-12."""
+    max_scaled_residual = 0.0
+    offsets = (-1.0, -0.3, 0.0, 0.3, 1.0)
+    x_samples = np.geomspace(x_min, x_max, 81)
+    for x in x_samples:
+        for offset in offsets:
+            theta = math.pi + offset
+            for phase in (theta, theta + 20.0 * TAU_PI):
+                reference = source_free.potential_bundle(frw, float(x), phase)
+                optimized = _potential_bundle_cached(frw, source_free, float(x), phase)
+                for a, b in zip(reference, optimized):
+                    residual = abs(float(a) - float(b)) / max(
+                        1.0, abs(float(a)), abs(float(b))
+                    )
+                    max_scaled_residual = max(max_scaled_residual, residual)
+    if max_scaled_residual > 1e-12:
+        raise ArithmeticError(
+            "Cached winding-series kernel differs from the reference by "
+            f"{max_scaled_residual:.3e} (> 1e-12)."
+        )
+    return max_scaled_residual
+
 
 def load_module(name: str, path: Path):
     spec = importlib.util.spec_from_file_location(name, path)
@@ -91,8 +174,8 @@ class SourceFreeSystem:
         self.scale = float(frw.POTENTIAL_SCALE)
 
     def potential(self, x: float, theta: float):
-        U, Ux, Utheta, Utt = self.source_free.potential_bundle(
-            self.frw, float(x), float(theta)
+        U, Ux, Utheta, Utt = _potential_bundle_cached(
+            self.frw, self.source_free, float(x), float(theta)
         )
         x6 = float(x) ** 6
         V = self.scale * U / x6
@@ -490,11 +573,15 @@ def main() -> None:
     derivative_audit = source_free.derivative_consistency_audit(
         frw, (system.x_initial, math.sqrt(system.x_initial*x_upper), x_upper)
     )
+    kernel_residual = potential_kernel_consistency_audit(
+        frw, source_free, X_FLOOR_FACTOR * system.x_initial, X_CEILING
+    )
     print("SOURCE-FREE NONLINEAR RADION/WILSON-LINE COSMIC-TIME AUDIT")
     print(f"r={R:.6g}; x0={system.x_initial:.9f}; local H4 interval=[{x_lower:.9f},{x_upper:.9f}]")
     print(f"g4 grid={G4_VALUES}; X0 grid={X_VALUES}; Z0 grid={Z_VALUES}; delta grid={PHASE_OFFSETS}")
     print("No radiation fluid or external source; equations continue through V=0 and H=0.")
     print(f"Potential derivative/source residual: {max(derivative_audit.values()):.3e}")
+    print(f"Cached potential-kernel scaled residual: {kernel_residual:.3e} (limit 1e-12)")
 
     summaries: list[dict[str, Any]] = []
     profiles: list[dict[str, Any]] = []
