@@ -1,10 +1,11 @@
 """Nonlinear source-free radion/Wilson-line evolution through V=0 and H=0.
 
-The system evolves the two canonical zero modes in cosmic time with the
-Friedmann constraint imposed algebraically at the initial surface and
-monitored throughout. No radiation fluid or external source is present.
-The Hubble variable is signed and the equations contain no division by H
-or by V, so the integration can cross both V=0 and H=0.
+The system evolves only the two canonical scalar zero modes; no radiation
+fluid or external source is present. On the expanding branch, the e-fold
+chart reconstructs H algebraically from the scalar Friedmann constraint.
+Before kinetic and negative-potential terms nearly cancel, the integrator
+switches to signed cosmic time, where H is evolved continuously through
+zero without dividing by H or V.
 """
 from __future__ import annotations
 
