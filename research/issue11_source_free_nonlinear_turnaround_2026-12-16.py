@@ -1,0 +1,647 @@
+"""Nonlinear source-free radion/Wilson-line evolution through V=0 and H=0.
+
+The system evolves the two canonical zero modes in cosmic time with the
+Friedmann constraint imposed algebraically at the initial surface and
+monitored throughout. No radiation fluid or external source is present.
+The Hubble variable is signed and the equations contain no division by H
+or by V, so the integration can cross both V=0 and H=0.
+"""
+from __future__ import annotations
+
+import csv
+import importlib.util
+import math
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from scipy.integrate import solve_ivp
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE_FREE_PATH = ROOT / "research/issue11_source_free_radion_wilson_frw_2026-12-16.py"
+FRW_PATH = ROOT / "research/radion_frw_h4_tracker_integration_2026-12-12.py"
+SUMMARY_OUT = ROOT / "research/data/issue11_source_free_nonlinear_turnaround_summary_2026-12-16.csv"
+PROFILE_OUT = ROOT / "research/data/issue11_source_free_nonlinear_turnaround_profile_2026-12-16.csv"
+
+R = 0.005
+X_INITIAL_FACTOR = 1.02
+G4_VALUES = (1.0e-8, math.sqrt(1.0e-15), 1.0e-7)
+X_VALUES = (-0.20, 0.10, 0.40, 0.70)
+Z_VALUES = (-0.02, 0.0, 0.02)
+PHASE_OFFSETS = (-1.0, -0.3, 0.0, 0.3, 1.0)
+
+# The integration is stopped only at explicit, documented field/time limits
+# or after two e-folds of contraction. V=0 and H=0 are recorded, not terminal.
+X_FLOOR_FACTOR = 0.5
+X_CEILING = 1000.0
+EXPANSION_EFOLDS_LIMIT = 8.0
+CONTRACTION_EFOLDS_LIMIT = 2.0
+NEGATIVE_HUBBLE_LIMIT = -0.1
+TAU_MAX = 1.0e7
+
+RTOL = 2.0e-9
+ATOL = 2.0e-11
+MAX_STEP = 5.0e-3
+PROFILE_POINTS = 401
+
+FRIEDMANN_TOLERANCE = 3.0e-7
+CONSTRAINT_DERIVATIVE_TOLERANCE = 2.0e-6
+ANGULAR_MOMENTUM_TOLERANCE = 3.0e-5
+REFLECTION_TOLERANCE = 2.0e-6
+LINEAR_VALIDATION_TOLERANCE = 2.0e-5
+SMALL_PHASE_AMPLITUDE = 1.0e-5
+
+BETA = math.sqrt(2.0 / 3.0)
+SQRT6 = math.sqrt(6.0)
+TAU_PI = 2.0 * math.pi
+
+
+def load_module(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Cannot load reference module: {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def wrap_phase(theta: float) -> float:
+    return math.atan2(math.sin(theta - math.pi), math.cos(theta - math.pi))
+
+
+def write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
+    if not rows:
+        raise ArithmeticError(f"Refusing to write empty CSV: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+class SourceFreeSystem:
+    def __init__(self, frw, source_free):
+        self.frw = frw
+        self.source_free = source_free
+        self.M4 = float(frw.M4)
+        self.M = float(frw.M_CHARGED)
+        self.scale = float(frw.POTENTIAL_SCALE)
+
+    def potential(self, x: float, theta: float):
+        U, Ux, Utheta, Utt = self.source_free.potential_bundle(
+            self.frw, float(x), float(theta)
+        )
+        x6 = float(x) ** 6
+        V = self.scale * U / x6
+        Vchi = (
+            BETA * self.scale * (float(x) * Ux - 6.0 * U)
+            / (self.M4 * x6)
+        )
+        Vtheta = self.scale * Utheta / x6
+        Vtheta_theta = self.scale * Utt / x6
+        return {
+            "U": float(U), "Ux": float(Ux), "Utheta": float(Utheta),
+            "Utheta_theta": float(Utt), "V": float(V), "Vchi": float(Vchi),
+            "Vtheta": float(Vtheta), "Vtheta_theta": float(Vtheta_theta),
+        }
+
+    def geometry(self, x: float, g4: float) -> float:
+        return self.M / (g4 * x)
+
+    def initial_state(self, X0: float, Z0: float, delta0: float, g4: float):
+        x0 = self.x_initial
+        theta0 = math.pi + delta0
+        y20_reference = 1.0 - X0 * X0
+        if y20_reference <= 0.0:
+            raise ArithmeticError(f"Invalid reference potential fraction for X0={X0}.")
+        V_reference = self.potential(x0, math.pi)["V"]
+        if V_reference <= 0.0:
+            raise ArithmeticError("The reference theta=pi initial potential is non-positive.")
+        H_ref = math.sqrt(V_reference / (3.0 * self.M4**2 * y20_reference))
+        initial_potential = self.potential(x0, theta0)["V"]
+        if initial_potential <= 0.0:
+            raise ArithmeticError(
+                f"Non-positive initial potential: X0={X0}, delta0={delta0}"
+            )
+        v0 = initial_potential / (3.0 * self.M4**2 * H_ref**2)
+        q0 = float(X0)
+        p0 = float(Z0)
+        h0_sq = q0 * q0 + p0 * p0 + v0
+        if h0_sq <= 0.0:
+            raise ArithmeticError("Initial Friedmann constraint gives H0^2 <= 0.")
+        h0 = math.sqrt(h0_sq)
+        # State: u, theta, q, p, h, N, integrated torque on comoving angular momentum.
+        y0 = np.array([
+            math.log(x0), theta0, q0, p0, h0, 0.0, 0.0
+        ], dtype=float)
+        constraint = self.constraint(y0, g4, H_ref)
+        if abs(constraint) > 2e-13:
+            raise ArithmeticError(f"Initial Friedmann constraint failed: {constraint}")
+        return y0, H_ref
+
+    def constraint(self, state: np.ndarray, g4: float, H_ref: float) -> float:
+        u, theta, q, p, h, _N, _torque = map(float, state)
+        x = math.exp(u)
+        V = self.potential(x, theta)["V"]
+        v = V / (3.0 * self.M4**2 * H_ref**2)
+        return h * h - q * q - p * p - v
+
+    def rhs(self, _tau: float, state: np.ndarray, g4: float, H_ref: float):
+        u, theta, q, p, h, N, torque_integral = map(float, state)
+        x = math.exp(u)
+        data = self.potential(x, theta)
+        f = self.geometry(x, g4)
+
+        # Cosmic-time equations in tau = H_ref * t.
+        # No equation divides by H or V; h is signed and crosses zero smoothly.
+        u_dot = 2.0 * q
+        theta_dot = SQRT6 * self.M4 * p / f
+        q_dot = (
+            -3.0 * h * q
+            - 2.0 * p * p
+            - data["Vchi"] / (SQRT6 * self.M4 * H_ref**2)
+        )
+        p_dot = (
+            -3.0 * h * p
+            + 2.0 * q * p
+            - data["Vtheta"] / (SQRT6 * self.M4 * f * H_ref**2)
+        )
+        h_dot = -3.0 * (q * q + p * p)
+        N_dot = h
+
+        # J_theta = a^3 f_theta^2 dot(theta) is proportional to
+        # a^3 f_theta p. Its exact torque law is integrated as an auxiliary state.
+        a3 = math.exp(3.0 * N)
+        torque_dot = -a3 * data["Vtheta"] / (
+            SQRT6 * self.M4 * H_ref**2
+        )
+        return [u_dot, theta_dot, q_dot, p_dot, h_dot, N_dot, torque_dot]
+
+    def events(self, x0: float):
+        def potential_zero(_tau, state):
+            return self.potential(math.exp(float(state[0]), float(state[1]))["U"]
+
+        def hubble_zero(_tau, state):
+            return float(state[4])
+
+        def radial_zero_up(_tau, state):
+            return float(state[2])
+
+        def radial_zero_down(_tau, state):
+            return float(state[2])
+
+        def expansion_limit(_tau, state):
+            return float(state[5]) - EXPANSION_EFOLDS_LIMIT
+
+        def contraction_limit(_tau, state):
+            return float(state[5]) + CONTRACTION_EFOLDS_LIMIT
+
+        def negative_hubble_limit(_tau, state):
+            return float(state[4]) - NEGATIVE_HUBBLE_LIMIT
+
+        def lower_x_limit(_tau, state):
+            return math.exp(float(state[0])) - X_FLOOR_FACTOR * x0
+
+        def upper_x_limit(_tau, state):
+            return math.exp(float(state[0])) - X_CEILING
+
+        potential_zero.direction = -1
+        potential_zero.terminal = False
+        hubble_zero.direction = -1
+        hubble_zero.terminal = False
+        radial_zero_up.direction = 1
+        radial_zero_up.terminal = False
+        radial_zero_down.direction = -1
+        radial_zero_down.terminal = False
+        expansion_limit.direction = 1
+        expansion_limit.terminal = True
+        contraction_limit.direction = -1
+        contraction_limit.terminal = True
+        negative_hubble_limit.direction = -1
+        negative_hubble_limit.terminal = True
+        lower_x_limit.direction = -1
+        lower_x_limit.terminal = True
+        upper_x_limit.direction = 1
+        upper_x_limit.terminal = True
+        return (
+            potential_zero, hubble_zero, radial_zero_up, radial_zero_down,
+            expansion_limit, contraction_limit, negative_hubble_limit,
+            lower_x_limit, upper_x_limit,
+        )
+
+    def integrate(self, X0: float, Z0: float, delta0: float, g4: float,
+                  case_index: int, linear_validation: bool = False):
+        initial, H_ref = self.initial_state(X0, Z0, delta0, g4)
+        x0 = math.exp(float(initial[0]))
+        events = self.events(x0)
+        result = solve_ivp(
+            lambda tau, state: self.rhs(tau, state, g4, H_ref),
+            (0.0, TAU_MAX),
+            initial,
+            method="DOP853",
+            rtol=RTOL,
+            atol=np.array([2e-11, 2e-11, 2e-12, 2e-12, 2e-12, 2e-11, 2e-12]),
+            max_step=MAX_STEP,
+            dense_output=True,
+            events=events,
+        )
+        if not result.success:
+            raise RuntimeError(
+                f"Nonlinear case {case_index} failed: {result.message}"
+            )
+        tau_final = float(result.t[-1])
+        sample_tau = np.linspace(0.0, tau_final, PROFILE_POINTS)
+        states = result.sol(sample_tau)
+
+        friedmann_max = 0.0
+        constraint_derivative_max = 0.0
+        momentum_residual_max = 0.0
+        profile_rows: list[dict[str, Any]] = []
+        u, theta, q, p, h, N, torque_integral = states
+
+        initial_f = self.geometry(x0, g4)
+        initial_j = initial_f * float(initial[3])
+        momentum_values = []
+        torque_values = []
+
+        for i, tau in enumerate(sample_tau):
+            state = states[:, i]
+            ui, ti, qi, pi, hi, Ni, torque_i = map(float, state)
+            xi = math.exp(ui)
+            data = self.potential(xi, ti)
+            f = self.geometry(xi, g4)
+            v = data["V"] / (3.0 * self.M4**2 * H_ref**2)
+            constraint = hi * hi - qi * qi - pi * pi - v
+            scale_c = max(hi * hi, qi * qi, pi * pi, abs(v), 1e-30)
+            friedmann_max = max(friedmann_max, abs(constraint) / scale_c)
+
+            rhs_i = self.rhs(float(tau), state, g4, H_ref)
+            q_dot, p_dot, h_dot, torque_dot = rhs_i[2], rhs_i[3], rhs_i[4], rhs_i[6]
+            v_dot = SQRT6 * self.M4 * (
+                qi * data["Vchi"] + pi * data["Vtheta"] / f
+            ) / (3.0 * self.M4**2 * H_ref**2)
+            c_dot = 2.0 * hi * h_dot - 2.0 * qi * q_dot - 2.0 * pi * p_dot - v_dot
+            scale_d = max(
+                abs(2.0 * hi * h_dot), abs(2.0 * qi * q_dot),
+                abs(2.0 * pi * p_dot), abs(v_dot), 1e-25
+            )
+            constraint_derivative_max = max(
+                constraint_derivative_max, abs(c_dot) / scale_d
+            )
+
+            j = math.exp(3.0 * Ni) * f * pi
+            momentum_values.append(j)
+            torque_values.append(float(torque_i))
+            momentum_error = j - initial_j - float(torque_i)
+            momentum_scale = max(
+                abs(j), abs(initial_j), abs(float(torque_i)), 1e-30
+            )
+            momentum_residual_max = max(
+                momentum_residual_max, abs(momentum_error) / momentum_scale
+            )
+
+            rho = qi * qi + pi * pi + v
+            w = (qi * qi + pi * pi - v) / rho if abs(rho) > 1e-14 else float("nan")
+            U_pi = self.potential(xi, math.pi)["U"]
+            barrier = abs(data["U"] - U_pi) / max(abs(U_pi), 1e-30)
+            phase_velocity = SQRT6 * self.M4 * pi / f
+            status_v = "positive" if data["V"] > 0.0 else "negative" if data["V"] < 0.0 else "zero"
+
+            profile_rows.append({
+                "case_index": case_index,
+                "g4_prime": g4,
+                "X_initial": X0,
+                "Z_initial": Z0,
+                "phase_offset_initial": delta0,
+                "tau_Href_t": float(tau),
+                "physical_time_GeV_inverse": float(tau / H_ref),
+                "N_minus_N0": Ni,
+                "x": xi,
+                "theta_unwrapped": ti,
+                "delta_theta_wrapped": wrap_phase(ti),
+                "q_chi": qi,
+                "p_theta": pi,
+                "h_H_over_Href": hi,
+                "H_GeV_signed": H_ref * hi,
+                "V_GeV4": data["V"],
+                "V_sign": status_v,
+                "scalar_w": w,
+                "canonical_angular_velocity_over_Href": phase_velocity,
+                "phase_barrier_fraction_vs_theta_pi": barrier,
+                "canonical_comoving_angular_momentum": j,
+                "integrated_angular_torque": float(torque_i),
+                "friedmann_constraint_relative_residual": abs(constraint) / scale_c,
+            })
+
+        # Event data: first downward V=0 and H=0 crossings, plus radial turning points.
+        def event_record(index: int):
+            times = result.t_events[index]
+            states_event = result.y_events[index]
+            rows = []
+            for event_tau, event_state in zip(times, states_event):
+                eu, etheta, eq, ep, eh, eN, _Itorque = map(float, event_state)
+                ex = math.exp(eu)
+                event_potential = self.potential(ex, etheta)
+                rows.append({
+                    "tau": float(event_tau), "x": ex, "theta": etheta,
+                    "q": eq, "p": ep, "h": eh, "N": eN,
+                    "V_GeV4": event_potential["V"],
+                })
+            return rows
+
+        v_events = event_record(0)
+        h_events = event_record(1)
+        q_up_events = event_record(2)
+        q_down_events = event_record(3)
+
+        termination = (
+            "two_efolds_contraction" if len(result.t_events[5]) else
+            "hubble_below_minus_0.1" if len(result.t_events[6]) else
+            "x_below_half_initial" if len(result.t_events[7]) else
+            "x_above_1000" if len(result.t_events[8]) else
+            "eight_efolds_expansion" if len(result.t_events[4]) else
+            "maximum_cosmic_time"
+        )
+
+        final_data = self.potential(float(x[-1]), float(theta[-1]))
+        rho_final = float(q[-1]**2 + p[-1]**2 + final_data["V"] / (3.0*self.M4**2*H_ref**2))
+        summary = {
+            "case_index": case_index,
+            "g4_prime": g4,
+            "X_initial": X0,
+            "Z_initial": Z0,
+            "phase_offset_initial": delta0,
+            "H_ref_GeV": H_ref,
+            "H_initial_GeV": float(H_ref * initial[4]),
+            "x_initial": x0,
+            "x_final": float(x[-1]),
+            "theta_final_unwrapped": float(theta[-1]),
+            "phase_offset_final_wrapped": wrap_phase(float(theta[-1])),
+            "N_final_minus_N0": float(N[-1]),
+            "tau_final_Href_t": tau_final,
+            "physical_time_final_GeV_inverse": float(tau_final / H_ref),
+            "H_final_GeV_signed": float(H_ref * h[-1]),
+            "V_final_GeV4": float(final_data["V"]),
+            "scalar_w_final": float((q[-1]**2+p[-1]**2-final_data["V"]/(3*self.M4**2*H_ref**2))/rho_final) if abs(rho_final)>1e-14 else float("nan"),
+            "maximum_abs_delta_theta_wrapped": float(max(abs(wrap_phase(float(v))) for v in theta)),
+            "phase_winding_turns": float((theta[-1] - float(initial[1])) / TAU_PI),
+            "minimum_H_GeV": float(H_ref * np.min(h)),
+            "maximum_H_GeV": float(H_ref * np.max(h)),
+            "first_V_zero_tau": float(v_events[0]["tau"]) if v_events else float("nan"),
+            "x_at_first_V_zero": float(v_events[0]["x"]) if v_events else float("nan"),
+            "H_at_first_V_zero_GeV": float(H_ref * v_events[0]["h"]) if v_events else float("nan"),
+            "N_at_first_V_zero": float(v_events[0]["N"]) if v_events else float("nan"),
+            "first_H_zero_tau": float(h_events[0]["tau"]) if h_events else float("nan"),
+            "x_at_first_H_zero": float(h_events[0]["x"]) if h_events else float("nan"),
+            "V_at_first_H_zero_GeV4": float(h_events[0]["V_GeV4"]) if h_events else float("nan"),
+            "theta_at_first_H_zero": float(h_events[0]["theta"]) if h_events else float("nan"),
+            "N_at_first_H_zero": float(h_events[0]["N"]) if h_events else float("nan"),
+            "first_radion_velocity_zero_up_tau": float(q_up_events[0]["tau"]) if q_up_events else float("nan"),
+            "first_radion_velocity_zero_down_tau": float(q_down_events[0]["tau"]) if q_down_events else float("nan"),
+            "potential_zero_crossings": len(v_events),
+            "hubble_zero_crossings": len(h_events),
+            "radion_velocity_zero_up_crossings": len(q_up_events),
+            "radion_velocity_zero_down_crossings": len(q_down_events),
+            "friedmann_max_relative_residual": friedmann_max,
+            "constraint_derivative_max_relative_residual": constraint_derivative_max,
+            "canonical_angular_momentum_torque_max_relative_residual": momentum_residual_max,
+            "solver_steps": len(result.t),
+            "termination": termination,
+            "is_linear_validation_case": bool(linear_validation),
+        }
+
+        if friedmann_max > FRIEDMANN_TOLERANCE:
+            raise ArithmeticError(
+                f"Friedmann constraint drift in case {case_index}: {friedmann_max}"
+            )
+        if constraint_derivative_max > CONSTRAINT_DERIVATIVE_TOLERANCE:
+            raise ArithmeticError(
+                f"Constraint derivative identity failed in case {case_index}: {constraint_derivative_max}"
+            )
+        if momentum_residual_max > ANGULAR_MOMENTUM_TOLERANCE:
+            raise ArithmeticError(
+                f"Angular momentum/torque balance failed in case {case_index}: {momentum_residual_max}"
+            )
+
+        solution_bundle = {
+            "result": result, "H_ref": H_ref, "g4": g4, "X0": X0,
+            "x0": x0, "initial": initial.copy(), "summary": summary,
+        }
+        return summary, profile_rows, solution_bundle
+
+
+def linear_entropy_solution(system: SourceFreeSystem, background: dict[str, Any],
+                            sample_tau: np.ndarray) -> np.ndarray:
+    """Integrate the straight-background covariant entropy mode in cosmic time."""
+    result = background["result"]
+    H_ref = float(background["H_ref"])
+    g4 = float(background["g4"])
+    initial = background["initial"]
+    q0 = float(initial[2])
+    x0 = float(background["x0"])
+
+    def rhs(tau: float, Q: np.ndarray):
+        state = result.sol(float(tau))
+        u, theta, q, p, h, N, torque = map(float, state)
+        x = math.exp(u)
+        data = system.potential(x, math.pi)
+        f = system.geometry(x, g4)
+        mass_ref2 = (
+            data["Vtheta_theta"] / (f*f*H_ref**2)
+            - BETA * data["Vchi"] / (system.M4*H_ref**2)
+            - 4.0*q*q
+        )
+        # N-time entropy equation becomes Q_tt + 3 h Q_t + m_s^2/H_ref^2 Q=0.
+        return [float(Q[1]), -3.0*h*float(Q[1]) - mass_ref2*float(Q[0])]
+
+    Q0 = np.array([1.0, -2.0*q0], dtype=float)
+    sol = solve_ivp(
+        rhs, (float(sample_tau[0]), float(sample_tau[-1])), Q0,
+        method="DOP853", rtol=RTOL/5.0, atol=ATOL/5.0,
+        max_step=MAX_STEP, t_eval=sample_tau,
+    )
+    if not sol.success or sol.y.shape[1] != len(sample_tau):
+        raise RuntimeError(f"Linear entropy validation failed: {sol.message}")
+    Q = sol.y[0]
+    x = np.exp(np.array([float(result.sol(float(t))[0]) for t in sample_tau]))
+    return Q * x / x0
+
+
+def main() -> None:
+    source_free = load_module("issue11_source_free", SOURCE_FREE_PATH)
+    frw = source_free.load_reference_module()
+    system = SourceFreeSystem(frw, source_free)
+
+    x_h4 = float(frw.find_h4_threshold())
+    _x_zero, x_lower, x_upper = frw.find_window(R, x_h4)
+    system.x_initial = x_lower * X_INITIAL_FACTOR
+    if not (x_lower < system.x_initial < x_upper):
+        raise ArithmeticError("Initial x is outside the selected H4/tracker window.")
+
+    derivative_audit = source_free.derivative_consistency_audit(
+        frw, (system.x_initial, math.sqrt(system.x_initial*x_upper), x_upper)
+    )
+    print("SOURCE-FREE NONLINEAR RADION/WILSON-LINE COSMIC-TIME AUDIT")
+    print(f"r={R:.6g}; x0={system.x_initial:.9f}; local H4 interval=[{x_lower:.9f},{x_upper:.9f}]")
+    print(f"g4 grid={G4_VALUES}; X0 grid={X_VALUES}; Z0 grid={Z_VALUES}; delta grid={PHASE_OFFSETS}")
+    print("No radiation fluid or external source; equations continue through V=0 and H=0.")
+    print(f"Potential derivative/source residual: {max(derivative_audit.values()):.3e}")
+
+    summaries: list[dict[str, Any]] = []
+    profiles: list[dict[str, Any]] = []
+    bundles: dict[tuple, dict[str, Any]] = {}
+    case_index = 0
+
+    for g4 in G4_VALUES:
+        for X0 in X_VALUES:
+            for Z0 in Z_VALUES:
+                for delta0 in PHASE_OFFSETS:
+                    case_index += 1
+                    summary, profile, bundle = system.integrate(
+                        float(X0), float(Z0), float(delta0), float(g4), case_index
+                    )
+                    summaries.append(summary)
+                    profiles.extend(profile)
+                    key = (float(g4), float(X0), float(Z0), float(delta0))
+                    bundles[key] = bundle
+
+    # Additional infinitesimal-displacement cases validate the nonlinear
+    # integrator against the covariant linear entropy equation on each
+    # straight source-free background (one reference per g4 and X0).
+    linear_validation_rows = []
+    for g4 in G4_VALUES:
+        for X0 in X_VALUES:
+            base_key = (float(g4), float(X0), 0.0, 0.0)
+            base_bundle = bundles[base_key]
+            small_index = case_index + 1
+            case_index += 1
+            small_summary, small_profile, small_bundle = system.integrate(
+                float(X0), 0.0, SMALL_PHASE_AMPLITUDE, float(g4),
+                small_index, linear_validation=True
+            )
+            summaries.append(small_summary)
+            profiles.extend(small_profile)
+
+            tau_final = min(
+                float(base_bundle["result"].t[-1]),
+                float(small_bundle["result"].t[-1]),
+            )
+            sample_tau = np.linspace(0.0, tau_final, PROFILE_POINTS)
+            linear_ratio = linear_entropy_solution(system, base_bundle, sample_tau)
+            nonlinear_state = small_bundle["result"].sol(sample_tau)
+            nonlinear_ratio = (
+                nonlinear_state[1] - math.pi
+            ) / SMALL_PHASE_AMPLITUDE
+            relative_error = float(
+                np.max(np.abs(nonlinear_ratio - linear_ratio))
+                / max(1.0, float(np.max(np.abs(linear_ratio))))
+            )
+            linear_validation_rows.append({
+                "g4_prime": float(g4),
+                "X_initial": float(X0),
+                "small_initial_phase": SMALL_PHASE_AMPLITUDE,
+                "tau_common_end": float(tau_final),
+                "maximum_linear_vs_nonlinear_relative_error": relative_error,
+            })
+            if relative_error > LINEAR_VALIDATION_TOLERANCE:
+                raise ArithmeticError(
+                    f"Small-amplitude nonlinear/linear comparison failed: "
+                    f"g4={g4}, X0={X0}, residual={relative_error}"
+                )
+
+    # Reflection orbits: (delta,Z)->(-delta,-Z). Compare solutions on a common
+    # physical-time interval, not at equal e-folds.
+    max_reflection = {
+        "u": 0.0, "theta_sum": 0.0, "q": 0.0, "p_sum": 0.0, "h": 0.0, "N": 0.0
+    }
+    visited: set[tuple] = set()
+    unique_orbits = 0
+    for key, bundle in bundles.items():
+        if key in visited:
+            continue
+        g4, X0, Z0, delta0 = key
+        partner_key = (g4, X0, -Z0, -delta0)
+        if partner_key not in bundles:
+            raise ArithmeticError(f"Missing reflected nonlinear partner: {key}")
+        partner = bundles[partner_key]
+        visited.add(key)
+        visited.add(partner_key)
+        unique_orbits += 1
+        tau_end = min(
+            float(bundle["result"].t[-1]),
+            float(partner["result"].t[-1]),
+        )
+        times = np.linspace(0.0, tau_end, 301)
+        a = bundle["result"].sol(times)
+        b = partner["result"].sol(times)
+        max_reflection["u"] = max(max_reflection["u"], float(np.max(np.abs(a[0]-b[0]))))
+        max_reflection["theta_sum"] = max(
+            max_reflection["theta_sum"], float(np.max(np.abs(a[1]+b[1]-2.0*math.pi)))
+        )
+        max_reflection["q"] = max(max_reflection["q"], float(np.max(np.abs(a[2]-b[2]))))
+        max_reflection["p_sum"] = max(
+            max_reflection["p_sum"], float(np.max(np.abs(a[3]+b[3]))
+        )
+        max_reflection["h"] = max(max_reflection["h"], float(np.max(np.abs(a[4]-b[4]))))
+        max_reflection["N"] = max(max_reflection["N"], float(np.max(np.abs(a[5]-b[5]))))
+
+    if len(visited) != len(bundles):
+        raise ArithmeticError("The nonlinear reflection audit did not visit every trajectory.")
+    reflection_max = max(max_reflection.values())
+    if reflection_max > REFLECTION_TOLERANCE:
+        raise ArithmeticError(f"Nonlinear reflection symmetry failed: {max_reflection}")
+
+    # Include linear-validation errors in a small machine-readable summary table.
+    for row in linear_validation_rows:
+        summaries.append({
+            "case_index": float("nan"),
+            "g4_prime": row["g4_prime"],
+            "X_initial": row["X_initial"],
+            "Z_initial": 0.0,
+            "phase_offset_initial": row["small_initial_phase"],
+            "termination": "linear_validation_only",
+            "linear_validation_relative_error": row["maximum_linear_vs_nonlinear_relative_error"],
+        })
+
+    summary_global = {
+        "total_nonlinear_trajectories": len(bundles) + len(linear_validation_rows),
+        "unique_reflection_orbits": unique_orbits,
+        "first_V_zero_found": sum(math.isfinite(float(r["first_V_zero_tau"])) for r in summaries if r.get("termination") != "linear_validation_only"),
+        "first_H_zero_found": sum(math.isfinite(float(r["first_H_zero_tau"])) for r in summaries if r.get("termination") != "linear_validation_only"),
+        "max_friedmann_residual": max(float(r["friedmann_max_relative_residual"]) for r in summaries if "friedmann_max_relative_residual" in r),
+        "max_constraint_derivative_residual": max(float(r["constraint_derivative_max_relative_residual"]) for r in summaries if "constraint_derivative_max_relative_residual" in r),
+        "max_angular_momentum_residual": max(float(r["canonical_angular_momentum_torque_max_relative_residual"]) for r in summaries if "canonical_angular_momentum_torque_max_relative_residual" in r),
+        "max_reflection_residual": reflection_max,
+        "max_small_amplitude_linear_error": max(float(r["maximum_linear_vs_nonlinear_relative_error"]) for r in linear_validation_rows),
+    }
+
+    # Add a global metadata row; all trajectory rows remain individually identifiable.
+    global_row = {
+        "case_index": "GLOBAL_AUDIT",
+        **summary_global,
+        **{f"reflection_{key}_max_residual": value for key, value in max_reflection.items()},
+    }
+    summaries.append(global_row)
+
+    write_csv(SUMMARY_OUT, summaries)
+    write_csv(PROFILE_OUT, profiles)
+
+    print(f"completed nonlinear trajectories: {len(bundles) + len(linear_validation_rows)}")
+    print(f"unique reflection orbits checked: {unique_orbits}")
+    print(f"trajectories reaching V=0: {summary_global['first_V_zero_found']}")
+    print(f"trajectories reaching H=0: {summary_global['first_H_zero_found']}")
+    print(f"maximum relative Friedmann residual: {summary_global['max_friedmann_residual']:.9e}")
+    print(f"maximum constraint derivative residual: {summary_global['max_constraint_derivative_residual']:.9e}")
+    print(f"maximum angular momentum/torque residual: {summary_global['max_angular_momentum_residual']:.9e}")
+    print(f"maximum reflection residual: {reflection_max:.9e}")
+    print(f"maximum small-amplitude linear comparison error: {summary_global['max_small_amplitude_linear_error']:.9e}")
+    print(f"wrote {PROFILE_OUT}")
+    print(f"wrote {SUMMARY_OUT}")
+    print(
+        "SCOPE: classical homogeneous nonlinear two-field evolution on a finite "
+        "field/time domain; no radiation bath, quantum production, or thermalization."
+    )
+
+
+if __name__ == "__main__":
+    main()
