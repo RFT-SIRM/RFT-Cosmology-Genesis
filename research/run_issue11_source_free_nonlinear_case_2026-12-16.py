@@ -16,7 +16,7 @@ SOLVER_PATH = ROOT / "research/issue11_source_free_nonlinear_turnaround_2026-12-
 DATA_DIR = ROOT / "research/data"
 PRIMARY_COUNT = 180
 LINEAR_COUNT = 12
-DEFAULT_MAX_STEP = 1.25
+DEFAULT_MAX_STEP = 5.0e-2
 
 
 def load_solver():
