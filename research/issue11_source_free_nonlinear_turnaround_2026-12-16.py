@@ -18,6 +18,8 @@ from typing import Any
 
 import numpy as np
 from scipy.integrate import solve_ivp
+from scipy.interpolate import PchipInterpolator
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_FREE_PATH = ROOT / "research/issue11_source_free_radion_wilson_frw_2026-12-16.py"
@@ -43,7 +45,9 @@ TAU_MAX = 1.0e7
 
 RTOL = 2.0e-9
 ATOL = 2.0e-11
-MAX_STEP = 2.5e-2  # checked against 5.0e-3 with tight solver tolerances
+MAX_STEP = 5.0e-3  # e-fold step; independently refined to 2.5e-3
+COSMIC_MAX_STEP = 5.0e-3  # used only for the short H=0 continuation
+H_SWITCH_RATIO = 5.0e-2  # switch to cosmic time at H/H_ref = 0.05
 PROFILE_POINTS = 401
 
 FRIEDMANN_TOLERANCE = 3.0e-7
@@ -270,6 +274,48 @@ class SourceFreeSystem:
         )
         return [u_dot, theta_dot, q_dot, p_dot, h_dot, N_dot, torque_dot]
 
+    def e_fold_rhs(self, N: float, state: np.ndarray, g4: float, H_ref: float):
+        """Regular e-fold equations, algebraically equivalent to cosmic time for H>0.
+
+        Unlike logarithmic-slope form, this uses V_chi/H^2 and V_theta/H^2
+        directly. Both remain finite when U or V crosses zero.
+        """
+        u, theta, X, Z, log_H, _tau, _torque = map(float, state)
+        x = math.exp(u)
+        data = self.potential(x, theta)
+        f = self.geometry(x, g4)
+        H = math.exp(log_H)
+        h = H / H_ref
+        if not (h > 0.0):
+            raise ArithmeticError("The e-fold chart requires H > 0.")
+
+        epsilon_h = 3.0 * (X * X + Z * Z)
+        X_prime = (
+            -3.0 * X
+            - 2.0 * Z * Z
+            - data["Vchi"] / (SQRT6 * self.M4 * H * H)
+            + epsilon_h * X
+        )
+        Z_prime = (
+            -3.0 * Z
+            + 2.0 * X * Z
+            - data["Vtheta"] / (SQRT6 * self.M4 * f * H * H)
+            + epsilon_h * Z
+        )
+        tau_prime = 1.0 / h
+        torque_prime = -math.exp(3.0 * N) * data["Vtheta"] / (
+            SQRT6 * self.M4 * H_ref * H_ref * h
+        )
+        return [
+            2.0 * X,
+            SQRT6 * self.M4 * Z / f,
+            X_prime,
+            Z_prime,
+            -epsilon_h,
+            tau_prime,
+            torque_prime,
+        ]
+
     def events(self, x0: float):
         def potential_zero(_tau, state):
             x = math.exp(float(state[0]))
@@ -326,25 +372,233 @@ class SourceFreeSystem:
 
     def integrate(self, X0: float, Z0: float, delta0: float, g4: float,
                   case_index: int, linear_validation: bool = False,
-                  max_step: float = MAX_STEP):
+                  max_step: float = MAX_STEP,
+                  cosmic_max_step: float = COSMIC_MAX_STEP,
+                  h_switch_ratio: float = H_SWITCH_RATIO):
+        """Hybrid integration: e-fold chart during expansion, cosmic time at H≈0."""
+        if not (max_step > 0.0 and cosmic_max_step > 0.0):
+            raise ValueError("Both e-fold and cosmic-time maximum steps must be positive.")
         initial, H_ref = self.initial_state(X0, Z0, delta0, g4)
         x0 = math.exp(float(initial[0]))
-        events = self.events(x0)
-        result = solve_ivp(
-            lambda tau, state: self.rhs(tau, state, g4, H_ref),
-            (0.0, TAU_MAX),
-            initial,
+        h0 = float(initial[4])
+        if h0 <= 0.0:
+            raise ArithmeticError("The initial state must be on the expanding branch.")
+        X_initial = float(initial[2] / h0)
+        Z_initial = float(initial[3] / h0)
+        switch_ratio = min(float(h_switch_ratio), 0.5 * h0)
+        if not (0.0 < switch_ratio < h0):
+            raise ValueError("The cosmic-time switch ratio must lie below the initial H/H_ref.")
+
+        # E-fold state: (u, theta, X=q/h, Z=p/h, ln H, tau, integrated torque).
+        efold_initial = np.array([
+            float(initial[0]), float(initial[1]), X_initial, Z_initial,
+            math.log(H_ref * h0), 0.0, 0.0,
+        ], dtype=float)
+
+        def V_zero_N(_N, state):
+            return self.potential(math.exp(float(state[0])), float(state[1]))["U"]
+
+        def radial_up_N(_N, state):
+            return float(state[2])
+
+        def radial_down_N(_N, state):
+            return float(state[2])
+
+        def expansion_limit_N(N, _state):
+            return float(N) - EXPANSION_EFOLDS_LIMIT
+
+        def lower_x_limit_N(_N, state):
+            return math.exp(float(state[0])) - X_FLOOR_FACTOR * x0
+
+        def upper_x_limit_N(_N, state):
+            return math.exp(float(state[0])) - X_CEILING
+
+        def switch_to_cosmic_time(_N, state):
+            return math.exp(float(state[4])) / H_ref - switch_ratio
+
+        V_zero_N.direction = -1
+        V_zero_N.terminal = False
+        radial_up_N.direction = 1
+        radial_up_N.terminal = False
+        radial_down_N.direction = -1
+        radial_down_N.terminal = False
+        expansion_limit_N.direction = 1
+        expansion_limit_N.terminal = True
+        lower_x_limit_N.direction = -1
+        lower_x_limit_N.terminal = True
+        upper_x_limit_N.direction = 1
+        upper_x_limit_N.terminal = True
+        switch_to_cosmic_time.direction = -1
+        switch_to_cosmic_time.terminal = True
+
+        efold_result = solve_ivp(
+            lambda N, state: self.e_fold_rhs(N, state, g4, H_ref),
+            (0.0, EXPANSION_EFOLDS_LIMIT),
+            efold_initial,
             method="DOP853",
             rtol=RTOL,
-            atol=np.array([2e-11, 2e-11, 2e-12, 2e-12, 2e-12, 2e-11, 2e-12]),
+            atol=np.array([2e-11, 2e-11, 2e-12, 2e-12, 2e-12, 2e-8, 2e-12]),
             max_step=max_step,
             dense_output=True,
-            events=events,
+            events=(
+                V_zero_N, radial_up_N, radial_down_N, expansion_limit_N,
+                lower_x_limit_N, upper_x_limit_N, switch_to_cosmic_time,
+            ),
         )
-        if not result.success:
+        if not efold_result.success:
             raise RuntimeError(
-                f"Nonlinear case {case_index} failed: {result.message}"
+                f"Nonlinear case {case_index} e-fold stage failed: {efold_result.message}"
             )
+
+        tau_prefix = np.asarray(efold_result.y[5], dtype=float)
+        if len(tau_prefix) < 2 or np.any(np.diff(tau_prefix) <= 0.0):
+            raise ArithmeticError("The e-fold-to-cosmic-time map is not strictly increasing.")
+        inverse_tau = PchipInterpolator(tau_prefix, efold_result.t, extrapolate=False)
+
+        def efold_state_to_cosmic(N_value: float, efold_state: np.ndarray) -> np.ndarray:
+            u, theta, X, Z, log_H, tau, torque = map(float, efold_state)
+            h = math.exp(log_H) / H_ref
+            return np.array([u, theta, X * h, Z * h, h, N_value, torque], dtype=float)
+
+        has_switch = len(efold_result.t_events[6]) > 0
+        cosmic_result = None
+        tau_switch = float(tau_prefix[-1])
+        if has_switch:
+            N_switch = float(efold_result.t[-1])
+            switch_state = efold_state_to_cosmic(
+                N_switch, efold_result.y[:, -1]
+            )
+            cosmic_result = solve_ivp(
+                lambda tau, state: self.rhs(tau, state, g4, H_ref),
+                (0.0, TAU_MAX),
+                switch_state,
+                method="DOP853",
+                rtol=RTOL,
+                atol=np.array([2e-11, 2e-11, 2e-12, 2e-12, 2e-12, 2e-11, 2e-12]),
+                max_step=cosmic_max_step,
+                dense_output=True,
+                events=self.events(x0),
+            )
+            if not cosmic_result.success:
+                raise RuntimeError(
+                    f"Nonlinear case {case_index} cosmic-time stage failed: "
+                    f"{cosmic_result.message}"
+                )
+            if (
+                len(cosmic_result.t) <= 1
+                and not any(len(event_times) for event_times in cosmic_result.t_events)
+            ):
+                raise ArithmeticError(
+                    f"Nonlinear case {case_index} made no progress after the chart switch."
+                )
+
+        def prefix_solution(tau_values):
+            values = np.asarray(tau_values, dtype=float)
+            scalar = values.ndim == 0
+            flat = values.reshape(-1)
+            N_values = np.asarray(inverse_tau(flat), dtype=float)
+            efold_states = efold_result.sol(N_values)
+            h = np.exp(efold_states[4]) / H_ref
+            result_states = np.vstack((
+                efold_states[0],
+                efold_states[1],
+                efold_states[2] * h,
+                efold_states[3] * h,
+                h,
+                N_values,
+                efold_states[6],
+            ))
+            return result_states[:, 0] if scalar else result_states
+
+        def hybrid_solution(tau_values):
+            values = np.asarray(tau_values, dtype=float)
+            scalar = values.ndim == 0
+            flat = values.reshape(-1)
+            result_states = np.empty((7, len(flat)), dtype=float)
+            if cosmic_result is None:
+                result_states[:] = prefix_solution(flat)
+            else:
+                prefix_mask = flat < tau_switch
+                cosmic_mask = ~prefix_mask
+                if np.any(prefix_mask):
+                    result_states[:, prefix_mask] = prefix_solution(flat[prefix_mask])
+                if np.any(cosmic_mask):
+                    result_states[:, cosmic_mask] = cosmic_result.sol(
+                        flat[cosmic_mask] - tau_switch
+                    )
+            return result_states[:, 0] if scalar else result_states
+
+        # Convert event records from both charts to the same cosmic-time state.
+        combined_event_times: list[list[float]] = [[] for _ in range(9)]
+        combined_event_states: list[list[np.ndarray]] = [[] for _ in range(9)]
+        prefix_event_map = {
+            0: 0,  # V=0
+            1: 2,  # q upward zero
+            2: 3,  # q downward zero
+            3: 4,  # expansion e-fold limit
+            4: 7,  # lower x limit
+            5: 8,  # upper x limit
+        }
+        for prefix_index, combined_index in prefix_event_map.items():
+            for event_state in efold_result.y_events[prefix_index]:
+                event_N = float(efold_result.t_events[prefix_index][
+                    len(combined_event_times[combined_index])
+                    - sum(len(efold_result.t_events[k]) for k, v in prefix_event_map.items() if v == combined_index)
+                ]) if False else None
+                # The event's integrated tau is part of its state; N is supplied
+                # by its event-time coordinate in efold_result.t_events.
+            for event_N, event_state in zip(
+                efold_result.t_events[prefix_index],
+                efold_result.y_events[prefix_index],
+            ):
+                converted = efold_state_to_cosmic(
+                    float(event_N), np.asarray(event_state, dtype=float)
+                )
+                combined_event_times[combined_index].append(float(converted[5] * 0.0 + event_state[5]))
+                combined_event_states[combined_index].append(converted)
+
+        if cosmic_result is not None:
+            for event_index in range(9):
+                for event_tau, event_state in zip(
+                    cosmic_result.t_events[event_index],
+                    cosmic_result.y_events[event_index],
+                ):
+                    combined_event_times[event_index].append(
+                        tau_switch + float(event_tau)
+                    )
+                    combined_event_states[event_index].append(
+                        np.asarray(event_state, dtype=float)
+                    )
+
+        final_t_events = []
+        final_y_events = []
+        for times, states in zip(combined_event_times, combined_event_states):
+            paired = sorted(zip(times, states), key=lambda item: item[0])
+            final_t_events.append(np.asarray([item[0] for item in paired], dtype=float))
+            final_y_events.append(
+                np.asarray([item[1] for item in paired], dtype=float).reshape(-1, 7)
+            )
+
+        if cosmic_result is None:
+            combined_t = tau_prefix.copy()
+        else:
+            combined_t = np.concatenate((
+                tau_prefix[:-1],
+                tau_switch + np.asarray(cosmic_result.t, dtype=float),
+            ))
+        combined_y = hybrid_solution(combined_t)
+        result = SimpleNamespace(
+            t=combined_t,
+            y=combined_y,
+            sol=hybrid_solution,
+            t_events=final_t_events,
+            y_events=final_y_events,
+            success=True,
+            status=1 if any(len(event) for event in final_t_events) else 0,
+            message="Hybrid e-fold/cosmic-time integration completed.",
+            nfev=efold_result.nfev + (cosmic_result.nfev if cosmic_result else 0),
+        )
+
         tau_final = float(result.t[-1])
         sample_tau = np.linspace(0.0, tau_final, PROFILE_POINTS)
         states = result.sol(sample_tau)
@@ -354,7 +608,6 @@ class SourceFreeSystem:
         momentum_residual_max = 0.0
         profile_rows: list[dict[str, Any]] = []
         u, theta, q, p, h, N, torque_integral = states
-        x = np.exp(u)
 
         initial_f = self.geometry(x0, g4)
         initial_j = initial_f * float(initial[3])
@@ -371,7 +624,7 @@ class SourceFreeSystem:
             friedmann_max = max(friedmann_max, abs(constraint) / scale_c)
 
             rhs_i = self.rhs(float(tau), state, g4, H_ref)
-            q_dot, p_dot, h_dot, torque_dot = rhs_i[2], rhs_i[3], rhs_i[4], rhs_i[6]
+            q_dot, p_dot, h_dot, _torque_dot = rhs_i[2], rhs_i[3], rhs_i[4], rhs_i[6]
             v_dot = SQRT6 * self.M4 * (
                 qi * data["Vchi"] + pi * data["Vtheta"] / f
             ) / (3.0 * self.M4**2 * H_ref**2)
@@ -426,7 +679,6 @@ class SourceFreeSystem:
                 "friedmann_constraint_relative_residual": abs(constraint) / scale_c,
             })
 
-        # Event data: first downward V=0 and H=0 crossings, plus radial turning points.
         def event_record(index: int):
             times = result.t_events[index]
             states_event = result.y_events[index]
@@ -446,7 +698,6 @@ class SourceFreeSystem:
         h_events = event_record(1)
         q_up_events = event_record(2)
         q_down_events = event_record(3)
-
         termination = (
             "two_efolds_contraction" if len(result.t_events[5]) else
             "hubble_below_minus_0.1" if len(result.t_events[6]) else
@@ -457,7 +708,9 @@ class SourceFreeSystem:
         )
 
         final_data = self.potential(float(x[-1]), float(theta[-1]))
-        rho_final = float(q[-1]**2 + p[-1]**2 + final_data["V"] / (3.0*self.M4**2*H_ref**2))
+        rho_final = float(q[-1]**2 + p[-1]**2 + final_data["V"] / (
+            3.0 * self.M4**2 * H_ref**2
+        ))
         summary = {
             "case_index": case_index,
             "g4_prime": g4,
@@ -475,9 +728,17 @@ class SourceFreeSystem:
             "physical_time_final_GeV_inverse": float(tau_final / H_ref),
             "H_final_GeV_signed": float(H_ref * h[-1]),
             "V_final_GeV4": float(final_data["V"]),
-            "scalar_w_final": float((q[-1]**2+p[-1]**2-final_data["V"]/(3*self.M4**2*H_ref**2))/rho_final) if abs(rho_final)>1e-14 else float("nan"),
-            "maximum_abs_delta_theta_wrapped": float(max(abs(wrap_phase(float(v))) for v in theta)),
-            "phase_winding_turns": float((theta[-1] - float(initial[1])) / TAU_PI),
+            "scalar_w_final": float(
+                (q[-1]**2 + p[-1]**2 - final_data["V"] / (
+                    3.0 * self.M4**2 * H_ref**2
+                )) / rho_final
+            ) if abs(rho_final) > 1e-14 else float("nan"),
+            "maximum_abs_delta_theta_wrapped": float(
+                max(abs(wrap_phase(float(value))) for value in theta)
+            ),
+            "phase_winding_turns": float(
+                (theta[-1] - float(initial[1])) / TAU_PI
+            ),
             "minimum_H_GeV": float(H_ref * np.min(h)),
             "maximum_H_GeV": float(H_ref * np.max(h)),
             "first_V_zero_tau": float(v_events[0]["tau"]) if v_events else float("nan"),
@@ -499,7 +760,9 @@ class SourceFreeSystem:
             "constraint_derivative_max_relative_residual": constraint_derivative_max,
             "canonical_angular_momentum_torque_max_relative_residual": momentum_residual_max,
             "solver_steps": len(result.t),
-            "termination": termination,
+            "efold_solver_steps": len(efold_result.t),
+            "cosmic_solver_steps": len(cosmic_result.t) if cosmic_result is not None else 0,
+            "cosmic_switch_H_over_Href": switch_ratio,
             "is_linear_validation_case": bool(linear_validation),
         }
 
@@ -519,7 +782,8 @@ class SourceFreeSystem:
         solution_bundle = {
             "result": result, "H_ref": H_ref, "g4": g4, "X0": X0,
             "x0": x0, "initial": initial.copy(), "summary": summary,
-            "max_step": max_step,
+            "max_step": max_step, "cosmic_max_step": cosmic_max_step,
+            "switch_ratio": switch_ratio,
         }
         return summary, profile_rows, solution_bundle
 
@@ -552,7 +816,7 @@ def linear_entropy_solution(system: SourceFreeSystem, background: dict[str, Any]
     sol = solve_ivp(
         rhs, (float(sample_tau[0]), float(sample_tau[-1])), Q0,
         method="DOP853", rtol=RTOL/5.0, atol=ATOL/5.0,
-        max_step=MAX_STEP, t_eval=sample_tau,
+        max_step=COSMIC_MAX_STEP, t_eval=sample_tau,
     )
     if not sol.success or sol.y.shape[1] != len(sample_tau):
         raise RuntimeError(f"Linear entropy validation failed: {sol.message}")
