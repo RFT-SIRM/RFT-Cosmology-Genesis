@@ -50,6 +50,11 @@ def main() -> None:
     results = []
     step_pairs = ((5.0e-3, 5.0e-3), (2.5e-3, 2.5e-3))
     for max_step_N, max_step_tau in step_pairs:
+        print(
+            f"case33 starting: max_step_N={max_step_N:g}, "
+            f"max_step_tau={max_step_tau:g}",
+            flush=True,
+        )
         started = time.perf_counter()
         summary, profile, bundle = system.integrate(
             parameters[1], parameters[2], parameters[3], parameters[0],

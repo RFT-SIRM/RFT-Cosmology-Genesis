@@ -47,7 +47,7 @@ RTOL = 2.0e-9
 ATOL = 2.0e-11
 MAX_STEP = 5.0e-3  # e-fold step; independently refined to 2.5e-3
 COSMIC_MAX_STEP = 5.0e-3  # used only for the short H=0 continuation
-H_SWITCH_RATIO = 5.0e-2  # switch to cosmic time at H/H_ref = 0.05
+COSMIC_SWITCH_VELOCITY_RATIO = 8.0  # switch charts when hypot(q/H, p/H) reaches 8
 PROFILE_POINTS = 401
 
 FRIEDMANN_TOLERANCE = 3.0e-7
@@ -366,7 +366,7 @@ class SourceFreeSystem:
                   case_index: int, linear_validation: bool = False,
                   max_step: float = MAX_STEP,
                   cosmic_max_step: float = COSMIC_MAX_STEP,
-                  h_switch_ratio: float = H_SWITCH_RATIO):
+                  cosmic_switch_velocity_ratio: float = COSMIC_SWITCH_VELOCITY_RATIO):
         """Hybrid integration: e-fold time for H>0, cosmic time near H=0."""
         if not (math.isfinite(max_step) and max_step > 0.0):
             raise ValueError("The e-fold maximum step must be finite and positive.")
@@ -380,9 +380,16 @@ class SourceFreeSystem:
             raise ArithmeticError("The initial state must be on the expanding branch.")
         X_initial = float(initial[2] / h0)
         Z_initial = float(initial[3] / h0)
-        switch_ratio = min(float(h_switch_ratio), 0.5 * h0)
-        if not (0.0 < switch_ratio < h0):
-            raise ValueError("The H/H_ref switch ratio must lie below its initial value.")
+        velocity_switch = float(cosmic_switch_velocity_ratio)
+        initial_velocity_ratio = math.hypot(X_initial, Z_initial)
+        if (
+            not math.isfinite(velocity_switch)
+            or velocity_switch <= initial_velocity_ratio
+        ):
+            raise ValueError(
+                "The cosmic-time chart threshold must exceed the initial "
+                "normalized velocity ratio."
+            )
 
         # Six dynamical states only. Cosmic time is integrated separately.
         efold_initial = np.array([
@@ -409,7 +416,10 @@ class SourceFreeSystem:
             return math.exp(float(state[0])) - X_CEILING
 
         def switch_to_cosmic_time(_N, state):
-            return math.exp(float(state[4])) / H_ref - switch_ratio
+            # H itself may become small on a regular, never-turning trajectory.
+            # The e-fold chart is ill-conditioned only when q/H or p/H grows;
+            # switch on that chart-conditioning measure, not on |H| alone.
+            return math.hypot(float(state[2]), float(state[3])) - velocity_switch
 
         V_zero_N.direction = -1
         V_zero_N.terminal = False
@@ -423,7 +433,7 @@ class SourceFreeSystem:
         lower_x_limit_N.terminal = True
         upper_x_limit_N.direction = 1
         upper_x_limit_N.terminal = True
-        switch_to_cosmic_time.direction = -1
+        switch_to_cosmic_time.direction = 1
         switch_to_cosmic_time.terminal = True
 
         efold_result = solve_ivp(
@@ -773,7 +783,7 @@ class SourceFreeSystem:
             "efold_solver_steps": len(efold_result.t),
             "time_quadrature_steps": len(tau_quadrature.t),
             "cosmic_solver_steps": len(cosmic_result.t) if cosmic_result is not None else 0,
-            "cosmic_switch_H_over_Href": switch_ratio,
+            "cosmic_switch_velocity_ratio": velocity_switch,
             "max_step_N": max_step,
             "max_step_tau": cosmic_max_step,
             "is_linear_validation_case": bool(linear_validation),
@@ -796,7 +806,7 @@ class SourceFreeSystem:
             "result": result, "H_ref": H_ref, "g4": g4, "X0": X0,
             "x0": x0, "initial": initial.copy(), "summary": summary,
             "max_step_N": max_step, "max_step_tau": cosmic_max_step,
-            "switch_ratio": switch_ratio,
+            "switch_velocity_ratio": velocity_switch,
         }
         return summary, profile_rows, solution_bundle
 

@@ -28,14 +28,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: issue11-source-free-nonlinear-turnaround-${{ github.event.pull_request.number || github.ref }}
+  group: issue11-source-free-nonlinear-turnaround-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
   numerical-preflight:
     name: Convergence preflight for slow nonlinear case
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -61,7 +61,6 @@ jobs:
   nonlinear-cases:
     name: Nonlinear trajectory ${{ matrix.case_id }}
     runs-on: ubuntu-latest
-    needs: numerical-preflight
     timeout-minutes: 60
     strategy:
       fail-fast: false
