@@ -1,0 +1,18 @@
+name: Retire superseded Issue 11 run 12
+on:
+  push:
+    branches:
+      - research/issue11-source-free-nonlinear-turnaround-20261216
+    paths:
+      - '.github/workflows/issue11-retire-run12.yml'
+permissions:
+  contents: read
+concurrency:
+  group: issue11-source-free-nonlinear-turnaround-refs/heads/research/issue11-source-free-nonlinear-turnaround-20261216-18e7c35d7f9e418e7101d023c664c8feffba1cb3
+  cancel-in-progress: true
+jobs:
+  retire:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Retiring superseded run 12."
