@@ -560,6 +560,86 @@ def linear_entropy_solution(system: SourceFreeSystem, background: dict[str, Any]
     return Q * x / x0
 
 
+def shard_groups(shard_index: int) -> set[tuple[int, int]]:
+    """Return the two complete (g4, X0) groups assigned to one shard."""
+    if not 0 <= shard_index < 6:
+        raise ValueError(f"Shard index must be in [0, 5], got {shard_index}.")
+    gi = shard_index // 2
+    first_xi = 2 * (shard_index % 2)
+    return {(gi, first_xi), (gi, first_xi + 1)}
+
+
+def validate_shard_partitioning() -> None:
+    """Check complete, disjoint coverage and shard-local reflection partners."""
+    all_groups = {
+        (gi, xi)
+        for gi in range(len(G4_VALUES))
+        for xi in range(len(X_VALUES))
+    }
+    assigned_groups: list[tuple[int, int]] = []
+    assigned_cases: list[int] = []
+    total_orbits = 0
+    for shard in range(6):
+        groups = shard_groups(shard)
+        if len(groups) != 2:
+            raise ArithmeticError(f"Shard {shard} does not contain exactly two groups.")
+        assigned_groups.extend(sorted(groups))
+        shard_cases: set[int] = set()
+        for gi, xi in groups:
+            local_cases = {
+                ((gi * len(X_VALUES) + xi) * len(Z_VALUES) + zi)
+                * len(PHASE_OFFSETS) + di + 1
+                for zi in range(len(Z_VALUES))
+                for di in range(len(PHASE_OFFSETS))
+            }
+            for zi in range(len(Z_VALUES)):
+                for di in range(len(PHASE_OFFSETS)):
+                    case_id = (
+                        ((gi * len(X_VALUES) + xi) * len(Z_VALUES) + zi)
+                        * len(PHASE_OFFSETS) + di + 1
+                    )
+                    partner_id = (
+                        ((gi * len(X_VALUES) + xi) * len(Z_VALUES)
+                         + (len(Z_VALUES) - 1 - zi))
+                        * len(PHASE_OFFSETS)
+                        + (len(PHASE_OFFSETS) - 1 - di) + 1
+                    )
+                    if partner_id not in local_cases:
+                        raise ArithmeticError(
+                            f"Missing reflection partner in shard {shard}: "
+                            f"{case_id} -> {partner_id}"
+                        )
+            if len(local_cases) != 15:
+                raise ArithmeticError("A (g4, X0) group must contain 15 primary cases.")
+            shard_cases.update(local_cases)
+            total_orbits += (len(local_cases) + 1) // 2
+        if len(shard_cases) != 30:
+            raise ArithmeticError(f"Shard {shard} contains {len(shard_cases)} primary cases.")
+        assigned_cases.extend(sorted(shard_cases))
+
+    if len(assigned_groups) != len(set(assigned_groups)) or set(assigned_groups) != all_groups:
+        raise ArithmeticError("Shard groups overlap or do not cover all (g4, X0) pairs.")
+    expected_cases = set(range(
+        1,
+        len(G4_VALUES) * len(X_VALUES) * len(Z_VALUES) * len(PHASE_OFFSETS) + 1,
+    ))
+    if len(assigned_cases) != 180 or set(assigned_cases) != expected_cases:
+        raise ArithmeticError("Shard primary-case partition is incomplete or overlapping.")
+    if total_orbits != 96:
+        raise ArithmeticError(f"Expected 96 reflection orbits, got {total_orbits}.")
+    linear_ids = {
+        180 + gi * len(X_VALUES) + xi + 1
+        for gi in range(len(G4_VALUES))
+        for xi in range(len(X_VALUES))
+    }
+    if linear_ids != set(range(181, 193)) or linear_ids & expected_cases:
+        raise ArithmeticError("Linear-validation profile IDs overlap or are incomplete.")
+    print(
+        "Partition audit passed: 6 shards, 30 primary cases per shard, "
+        "180 unique primary IDs, 12 linear IDs, 96 reflection orbits."
+    )
+
+
 def main(shard_index: int | None = None) -> None:
     source_free = load_module("issue11_source_free", SOURCE_FREE_PATH)
     frw = source_free.load_reference_module()
@@ -585,17 +665,14 @@ def main(shard_index: int | None = None) -> None:
     print(f"Cached potential-kernel scaled residual: {kernel_residual:.3e} (limit 1e-12)")
 
     all_groups = [(gi, xi) for gi in range(len(G4_VALUES)) for xi in range(len(X_VALUES))]
+    validate_shard_partitioning()
     if shard_index is None:
         selected_groups = set(all_groups)
         summary_path = SUMMARY_OUT
         profile_path = PROFILE_OUT
         shard_label = "full-grid"
     else:
-        if not 0 <= shard_index < 6:
-            raise ValueError(f"Shard index must be in [0, 5], got {shard_index}.")
-        gi = shard_index // 2
-        first_xi = 2 * (shard_index % 2)
-        selected_groups = {(gi, first_xi), (gi, first_xi + 1)}
+        selected_groups = shard_groups(shard_index)
         summary_path = SUMMARY_OUT.with_name(
             f"{SUMMARY_OUT.stem}_shard_{shard_index}{SUMMARY_OUT.suffix}"
         )
@@ -909,5 +986,12 @@ if __name__ == "__main__":
         "--shard-index", type=int, default=None,
         help="Optional matrix shard index in [0, 5].",
     )
+    parser.add_argument(
+        "--validate-partitioning", action="store_true",
+        help="Validate deterministic shard coverage without running integrations.",
+    )
     arguments = parser.parse_args()
-    main(shard_index=arguments.shard_index)
+    if arguments.validate_partitioning:
+        validate_shard_partitioning()
+    else:
+        main(shard_index=arguments.shard_index)
