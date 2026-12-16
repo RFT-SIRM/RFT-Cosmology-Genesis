@@ -280,8 +280,13 @@ def integrate_case(frw, x_lower: float, x_upper: float, g4: float,
 
 
 def reflection_audit(rows_by_case: dict[tuple, list[dict[str, Any]]]) -> dict[str, float]:
-    max_x = max_theta = max_X = max_Z = max_H = 0.0
+    max_x = max_theta = max_X = max_Z = max_H_relative = 0.0
+    unique_pairs = 0
+    visited: set[tuple] = set()
+
     for key, rows in rows_by_case.items():
+        if key in visited:
+            continue
         g4, X0, Z0, delta = key
         partner_key = (g4, X0, -Z0, -delta)
         if partner_key not in rows_by_case:
@@ -289,27 +294,37 @@ def reflection_audit(rows_by_case: dict[tuple, list[dict[str, Any]]]) -> dict[st
         partner = rows_by_case[partner_key]
         if len(rows) != len(partner):
             raise ArithmeticError(f"Reflection pair has different profile lengths: {key}.")
+
+        visited.add(key)
+        visited.add(partner_key)
+        unique_pairs += 1
+
         for a, b in zip(rows, partner):
             max_x = max(max_x, abs(float(a["x"]) - float(b["x"])))
-            # Reflection about pi: theta' = -theta' and theta-pi changes sign.
             max_theta = max(
                 max_theta,
                 abs(float(a["delta_theta_to_pi"]) + float(b["delta_theta_to_pi"]))
             )
             max_X = max(max_X, abs(float(a["X"]) - float(b["X"])))
             max_Z = max(max_Z, abs(float(a["Z"]) + float(b["Z"])))
-            max_H = max(max_H, abs(float(a["H_GeV"]) - float(b["H_GeV"])))
+            h_a = float(a["H_GeV"])
+            h_b = float(b["H_GeV"])
+            h_scale = max(abs(h_a), abs(h_b), 1.0e-300)
+            max_H_relative = max(max_H_relative, abs(h_a - h_b) / h_scale)
+
     if not rows_by_case:
         raise ArithmeticError("The reflection audit received no trajectories.")
+    if len(visited) != len(rows_by_case):
+        raise ArithmeticError("The reflection audit did not visit every trajectory.")
+
     return {
-        "reflection_cases_checked": float(len(rows_by_case)),
+        "unique_reflection_orbits_checked": float(unique_pairs),
         "max_abs_x_residual": max_x,
-        "max_abs_reflected_phase_sum": max_theta,
+        "max_abs_reflected_phase_sum_rad": max_theta,
         "max_abs_X_residual": max_X,
         "max_abs_reflected_Z_sum": max_Z,
-        "max_abs_H_residual_GeV": max_H,
+        "max_relative_H_residual": max_H_relative,
     }
-
 
 def main() -> None:
     frw = load_reference_module()
