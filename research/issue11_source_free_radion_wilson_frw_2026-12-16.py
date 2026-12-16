@@ -99,6 +99,7 @@ def wrap_phase(theta: float) -> float:
 
 
 def make_rhs(frw, g4: float):
+    m4 = float(frw.M4)
     mpsi = float(frw.M_CHARGED)
     beta = math.sqrt(2.0 / 3.0)
 
