@@ -195,6 +195,31 @@ def covariant_entropy_mass(frw, source_free, background: dict[str, Any],
     field_curvature = -4.0 * X * X
     mass_over_H2 = angular_over_H2 + connection_over_H2 + field_curvature
 
+    # Independent scalar-slope representation:
+    # V_;ss/H^2 = (g4*A)^2 + 3*beta*lambda_chi*Y^2,
+    # with lambda_chi=-M4*V_chi/V and Y^2=V/(3 M4^2 H^2).
+    V_values = scale * U_values / x**6
+    Y2_action = V_values / (3.0 * M4 * M4 * H2)
+    lambda_chi = -BETA * (
+        x * np.array([
+            source_free.potential_bundle(frw, float(xx), math.pi)[1]
+            for xx in x
+        ]) / U_values - 6.0
+    )
+    mass_from_slopes = (
+        angular_over_H2
+        + 3.0 * BETA * lambda_chi * Y2_action
+        + field_curvature
+    )
+    factorization_scale = np.maximum.reduce((
+        np.abs(mass_over_H2),
+        np.abs(mass_from_slopes),
+        np.ones_like(mass_over_H2),
+    ))
+    factorization_residual = float(
+        np.max(np.abs(mass_from_slopes - mass_over_H2) / factorization_scale)
+    )
+
     # Independent algebraic representation of the covariant Hessian:
     # Gamma^chi_{theta theta}=+beta*f^2/M4 and
     # V_;ss=(V_theta_theta-Gamma^chi_{theta theta}V_chi)/f^2.
@@ -227,6 +252,11 @@ def covariant_entropy_mass(frw, source_free, background: dict[str, Any],
             "Covariant entropy-mass tensor identity failed: "
             f"tensor={tensor_residual}, curvature={curvature_identity_residual}"
         )
+    if factorization_residual > 2e-9:
+        raise ArithmeticError(
+            "Covariant entropy-mass slope factorization failed: "
+            f"{factorization_residual}"
+        )
 
     return {
         "f": f,
@@ -240,6 +270,7 @@ def covariant_entropy_mass(frw, source_free, background: dict[str, Any],
         "mass_over_H2": mass_over_H2,
         "tensor_identity_residual": tensor_residual,
         "curvature_identity_residual": float(curvature_identity_residual),
+        "slope_factorization_residual": factorization_residual,
         "source_relative_residual": float(source_residual),
     }
 
@@ -507,6 +538,7 @@ def main() -> None:
                 "curvature_term_final": float(mass["field_curvature_over_H2"][-1]),
                 "tensor_identity_residual": float(mass["tensor_identity_residual"]),
                 "curvature_identity_residual": float(mass["curvature_identity_residual"]),
+                "slope_factorization_residual": float(mass["slope_factorization_residual"]),
                 "potential_source_relative_residual": float(mass["source_relative_residual"]),
             })
 
