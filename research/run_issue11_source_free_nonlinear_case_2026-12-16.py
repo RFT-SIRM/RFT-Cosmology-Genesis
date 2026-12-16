@@ -1,0 +1,242 @@
+"""Run exactly one deterministic nonlinear radion/Wilson-line case."""
+from __future__ import annotations
+
+import argparse
+import csv
+import importlib.util
+import math
+import sys
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+SOLVER_PATH = ROOT / "research/issue11_source_free_nonlinear_turnaround_2026-12-16.py"
+DATA_DIR = ROOT / "research/data"
+PRIMARY_COUNT = 180
+LINEAR_COUNT = 12
+DEFAULT_MAX_STEP = 1.25
+
+
+def load_solver():
+    spec = importlib.util.spec_from_file_location("issue11_nonlinear_solver", SOLVER_PATH)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Cannot load nonlinear solver from {SOLVER_PATH}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_system(solver):
+    source_free = solver.load_module("issue11_source_free", solver.SOURCE_FREE_PATH)
+    frw = source_free.load_reference_module()
+    system = solver.SourceFreeSystem(frw, source_free)
+    x_h4 = float(frw.find_h4_threshold())
+    _x_zero, x_lower, x_upper = frw.find_window(solver.R, x_h4)
+    system.x_initial = x_lower * solver.X_INITIAL_FACTOR
+    if not (x_lower < system.x_initial < x_upper):
+        raise ArithmeticError("Initial radion value is outside the selected H4 window.")
+    return system, source_free, frw
+
+
+def primary_parameters(solver, case_id: int):
+    if not 1 <= case_id <= PRIMARY_COUNT:
+        raise ValueError(f"Primary case ID must be in [1, {PRIMARY_COUNT}].")
+    group_index, local = divmod(case_id - 1, 60)
+    x_index, local = divmod(local, 15)
+    z_index, phase_index = divmod(local, 5)
+    return (
+        float(solver.G4_VALUES[group_index]),
+        float(solver.X_VALUES[x_index]),
+        float(solver.Z_VALUES[z_index]),
+        float(solver.PHASE_OFFSETS[phase_index]),
+    )
+
+
+def linear_parameters(solver, case_id: int):
+    if not PRIMARY_COUNT < case_id <= PRIMARY_COUNT + LINEAR_COUNT:
+        raise ValueError("Linear-validation case ID must be in [181, 192].")
+    linear_index = case_id - PRIMARY_COUNT - 1
+    group_index, x_index = divmod(linear_index, len(solver.X_VALUES))
+    return float(solver.G4_VALUES[group_index]), float(solver.X_VALUES[x_index])
+
+
+def write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
+    if not rows:
+        raise ArithmeticError(f"Refusing to write empty CSV: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fieldnames = list(dict.fromkeys(key for row in rows for key in row))
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fieldnames, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def refine_case(solver, system, case_id: int, parameters, max_step: float):
+    g4, X0, Z0, delta0 = parameters
+    base_summary, base_profile, base_bundle = system.integrate(
+        X0, Z0, delta0, g4, case_id, max_step=max_step
+    )
+    _refined_summary, _refined_profile, refined_bundle = system.integrate(
+        X0, Z0, delta0, g4, case_id, max_step=max_step / 2.0
+    )
+    base_result = base_bundle["result"]
+    refined_result = refined_bundle["result"]
+    tau_common = min(float(base_result.t[-1]), float(refined_result.t[-1]))
+    comparison_tau = np.linspace(0.0, tau_common, 201)
+    base_states = base_result.sol(comparison_tau)
+    refined_states = refined_result.sol(comparison_tau)
+    state_scale = np.maximum(1.0, np.max(np.abs(base_states), axis=1))
+    state_error = float(np.max(
+        np.abs(base_states - refined_states) / state_scale[:, None]
+    ))
+    phase_error = float(np.max(np.abs(base_states[1] - refined_states[1])))
+
+    event_errors = {}
+    for event_index, event_name in ((0, "potential"), (1, "hubble")):
+        base_events = base_result.t_events[event_index]
+        refined_events = refined_result.t_events[event_index]
+        if len(base_events) != len(refined_events):
+            raise ArithmeticError(
+                f"Step refinement changed {event_name}=0 event count for case "
+                f"{case_id}: {len(base_events)} vs {len(refined_events)}"
+            )
+        event_errors[event_name] = (
+            abs(float(base_events[0]) - float(refined_events[0]))
+            / max(1.0, abs(float(base_events[0])))
+            if len(base_events) else float("nan")
+        )
+    finite_errors = [v for v in event_errors.values() if math.isfinite(v)]
+    max_event_error = max(finite_errors, default=0.0)
+
+    if (
+        state_error > solver.STEP_REFINEMENT_TOLERANCE
+        or phase_error > solver.STEP_REFINEMENT_PHASE_TOLERANCE
+        or max_event_error > solver.STEP_REFINEMENT_TOLERANCE
+    ):
+        raise ArithmeticError(
+            f"Step-refinement convergence failed for case {case_id}: "
+            f"state={state_error:.3e}, phase={phase_error:.3e}, "
+            f"event_time={max_event_error:.3e}"
+        )
+
+    refinement_row = {
+        "case_index": "STEP_REFINEMENT_1" if case_id == 23 else "STEP_REFINEMENT_2",
+        "g4_prime": g4,
+        "X_initial": X0,
+        "Z_initial": Z0,
+        "phase_offset_initial": delta0,
+        "baseline_max_step": max_step,
+        "refined_max_step": max_step / 2.0,
+        "maximum_state_relative_error": state_error,
+        "maximum_phase_absolute_error": phase_error,
+        "first_potential_zero_time_relative_error": event_errors["potential"],
+        "first_hubble_zero_time_relative_error": event_errors["hubble"],
+    }
+    print(
+        f"step refinement case {case_id}: state={state_error:.3e}, "
+        f"phase={phase_error:.3e}, event_time={max_event_error:.3e}",
+        flush=True,
+    )
+    return base_summary, base_profile, refinement_row
+
+
+def run_one_case(case_id: int, max_step: float, output_dir: Path) -> None:
+    if not math.isfinite(max_step) or max_step <= 0.0:
+        raise ValueError(f"max_step must be finite and positive, got {max_step}")
+    solver = load_solver()
+    system, _source_free, _frw = load_system(solver)
+    solver.MAX_STEP = max_step
+    summaries: list[dict[str, Any]] = []
+    profiles: list[dict[str, Any]] = []
+
+    if case_id <= PRIMARY_COUNT:
+        params = primary_parameters(solver, case_id)
+        g4, X0, Z0, delta0 = params
+        summary, profile, refinement_row = None, None, None
+        if case_id in (23, 176):
+            summary, profile, refinement_row = refine_case(
+                solver, system, case_id, params, max_step
+            )
+        else:
+            summary, profile, _bundle = system.integrate(
+                X0, Z0, delta0, g4, case_id, max_step=max_step
+            )
+        summaries.append(summary)
+        profiles.extend(profile)
+        if refinement_row is not None:
+            summaries.append(refinement_row)
+        role = "primary"
+    else:
+        g4, X0 = linear_parameters(solver, case_id)
+        z0 = 0.0
+        delta0 = 0.0
+        gi = solver.G4_VALUES.index(g4)
+        xi = solver.X_VALUES.index(X0)
+        zi = solver.Z_VALUES.index(z0)
+        di = solver.PHASE_OFFSETS.index(delta0)
+        background_case_id = ((gi * len(solver.X_VALUES) + xi)
+                              * len(solver.Z_VALUES) + zi) * len(solver.PHASE_OFFSETS) + di + 1
+        _background_summary, _background_profile, background = system.integrate(
+            X0, z0, delta0, g4, background_case_id, max_step=max_step
+        )
+        small_summary, small_profile, small = system.integrate(
+            X0, 0.0, solver.SMALL_PHASE_AMPLITUDE, g4,
+            case_id, linear_validation=True, max_step=max_step,
+        )
+        tau_final = min(
+            float(background["result"].t[-1]),
+            float(small["result"].t[-1]),
+        )
+        sample_tau = np.linspace(0.0, tau_final, solver.PROFILE_POINTS)
+        linear_ratio = solver.linear_entropy_solution(system, background, sample_tau)
+        nonlinear_state = small["result"].sol(sample_tau)
+        nonlinear_ratio = (
+            nonlinear_state[1] - math.pi
+        ) / solver.SMALL_PHASE_AMPLITUDE
+        error = float(
+            np.max(np.abs(nonlinear_ratio - linear_ratio))
+            / max(1.0, float(np.max(np.abs(linear_ratio))))
+        )
+        if error > solver.LINEAR_VALIDATION_TOLERANCE:
+            raise ArithmeticError(
+                f"Small-amplitude nonlinear/linear comparison failed for case "
+                f"{case_id}: {error:.3e}"
+            )
+        summaries.append(small_summary)
+        summaries.append({
+            "case_index": float("nan"),
+            "g4_prime": g4,
+            "X_initial": X0,
+            "Z_initial": 0.0,
+            "phase_offset_initial": solver.SMALL_PHASE_AMPLITUDE,
+            "termination": "linear_validation_only",
+            "linear_validation_relative_error": error,
+        })
+        profiles.extend(small_profile)
+        role = "linear-validation"
+
+    summary_path = output_dir / f"summary_case_{case_id}.csv"
+    profile_path = output_dir / f"profile_case_{case_id}.csv"
+    write_csv(summary_path, summaries)
+    write_csv(profile_path, profiles)
+    print(
+        f"case {case_id} ({role}) completed; summary_rows={len(summaries)}, "
+        f"profile_rows={len(profiles)}",
+        flush=True,
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--case-id", type=int, required=True, choices=range(1, 193))
+    parser.add_argument("--max-step", type=float, default=DEFAULT_MAX_STEP)
+    parser.add_argument("--output-dir", type=Path, default=DATA_DIR)
+    args = parser.parse_args()
+    run_one_case(args.case_id, args.max_step, args.output_dir)
+
+
+if __name__ == "__main__":
+    main()
