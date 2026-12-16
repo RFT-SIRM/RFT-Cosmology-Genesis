@@ -354,6 +354,7 @@ class SourceFreeSystem:
         momentum_residual_max = 0.0
         profile_rows: list[dict[str, Any]] = []
         u, theta, q, p, h, N, torque_integral = states
+        x = np.exp(u)
 
         initial_f = self.geometry(x0, g4)
         initial_j = initial_f * float(initial[3])
