@@ -368,10 +368,19 @@ def main() -> None:
     write_csv(PROFILE_CSV, profile_rows)
 
     w_finals = [float(row["w_scalar_final"]) for row in summary_rows]
-    rad_durations = [float(row["radiation_like_efolds_abs_w_minus_1_3_le_0_05"]) for row in summary_rows]
+    rad_durations = [
+        float(row["radiation_like_total_efolds_abs_w_minus_1_3_le_0_05"])
+        for row in summary_rows
+    ]
+    signed_m2 = [
+        float(value)
+        for profile in profile_rows
+        for value in [profile["mtheta_potential2_over_H2"]]
+    ]
     print(f"completed trajectories: {len(summary_rows)}")
     print(f"w_scalar_final range: [{min(w_finals):.9e}, {max(w_finals):.9e}]")
-    print(f"radiation-like e-fold measure max: {max(rad_durations):.9e}")
+    print(f"radiation-like total e-fold measure max: {max(rad_durations):.9e}")
+    print(f"potential-only angular curvature/H^2 range: [{min(signed_m2):.9e}, {max(signed_m2):.9e}]")
     print(f"reflection audit max residual: {reflection_max:.9e}")
     print(f"Friedmann max residual: {max(float(r['friedmann_max_abs_residual']) for r in summary_rows):.9e}")
     print(f"continuity max residual: {max(float(r['scalar_continuity_max_abs_residual']) for r in summary_rows):.9e}")
