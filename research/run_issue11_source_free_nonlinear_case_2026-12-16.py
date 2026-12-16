@@ -92,7 +92,7 @@ def refine_case(solver, system, case_id: int, parameters,
     comparison_tau = np.linspace(0.0, tau_common, 201)
     base_states = base_result.sol(comparison_tau)
     refined_states = refined_result.sol(comparison_tau)
-    state_scale = np.maximum(1.0, np.max(np.abs(base_states, axis=1)))
+    state_scale = np.maximum(1.0, np.max(np.abs(base_states), axis=1))
     state_error = float(np.max(
         np.abs(base_states - refined_states) / state_scale[:, None]
     ))

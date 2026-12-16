@@ -92,7 +92,7 @@ def main() -> None:
     sample_tau = np.linspace(0.0, tau_common, 401)
     coarse_states = coarse.sol(sample_tau)
     fine_states = fine.sol(sample_tau)
-    state_scale = np.maximum(1.0, np.max(np.abs(coarse_states, axis=1)))
+    state_scale = np.maximum(1.0, np.max(np.abs(coarse_states), axis=1))
     state_error = float(np.max(
         np.abs(coarse_states - fine_states) / state_scale[:, None]
     ))

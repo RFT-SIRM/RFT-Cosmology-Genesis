@@ -18,7 +18,7 @@ from typing import Any
 
 import numpy as np
 from scipy.integrate import solve_ivp
-from scipy.interpolate import PchipInterpolator
+from scipy.optimize import brentq
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -484,7 +484,41 @@ class SourceFreeSystem:
         )
         if len(tau_prefix) < 2 or np.any(np.diff(tau_prefix) <= 0.0):
             raise ArithmeticError("The e-fold-to-cosmic-time map is not strictly increasing.")
-        inverse_tau = PchipInterpolator(tau_prefix, efold_result.t, extrapolate=False)
+        def inverse_tau(tau_values):
+            """Invert the DOP853 time quadrature without a low-order interpolant."""
+            values = np.asarray(tau_values, dtype=float)
+            scalar = values.ndim == 0
+            flat = values.reshape(-1)
+            inverse_values = np.empty(flat.size, dtype=float)
+            n_nodes = np.asarray(efold_result.t, dtype=float)
+            for index, target in enumerate(flat):
+                target = float(target)
+                if target <= float(tau_prefix[0]):
+                    inverse_values[index] = float(n_nodes[0])
+                    continue
+                if target >= float(tau_prefix[-1]):
+                    inverse_values[index] = float(n_nodes[-1])
+                    continue
+                right_index = int(np.searchsorted(tau_prefix, target, side="right"))
+                left_index = right_index - 1
+                left_n = float(n_nodes[left_index])
+                right_n = float(n_nodes[right_index])
+                if target == float(tau_prefix[left_index]):
+                    inverse_values[index] = left_n
+                    continue
+
+                def residual(n_value):
+                    return float(tau_quadrature.sol(float(n_value))[0]) - target
+
+                inverse_values[index] = brentq(
+                    residual,
+                    left_n,
+                    right_n,
+                    xtol=5.0e-15,
+                    rtol=4.0 * np.finfo(float).eps,
+                )
+            reshaped = inverse_values.reshape(values.shape)
+            return float(reshaped) if scalar else reshaped
 
         def tau_of_N(N_value: float) -> float:
             return float(tau_quadrature.sol(float(N_value))[0])
