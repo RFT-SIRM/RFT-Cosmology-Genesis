@@ -28,7 +28,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: issue11-source-free-nonlinear-turnaround-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
+  group: issue11-source-free-nonlinear-turnaround-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
