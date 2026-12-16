@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE_FREE_PATH = ROOT / "research/issue11_source_free_radion_wilson_frw_2026-12-16.py"
 PROFILE_OUT = ROOT / "research/data/issue11_source_free_entropy_mode_profile_2026-12-16.csv"
 SUMMARY_OUT = ROOT / "research/data/issue11_source_free_entropy_mode_summary_2026-12-16.csv"
+MASS_OUT = ROOT / "research/data/issue11_source_free_entropy_mass_components_2026-12-16.csv"
 
 R = 0.005
 X_INITIAL_FACTOR = 1.02
@@ -431,7 +432,7 @@ def integrate_entropy_modes(background: dict[str, Any], mass: dict[str, Any],
             "covariant_connection_term_over_H2": float(np.interp(n, N_bg, connection_over_H2)),
             "field_space_curvature_term_over_H2": float(np.interp(n, N_bg, curvature_over_H2)),
             "m_s2_over_H2": float(omega2_out[i] - kappa_out[i]**2),
-            "omega_k2_over_H2": float(omega2_out[i]),
+            "omega_mode2_over_H2": float(omega2_out[i]),
             "Q1": float(q1[i]),
             "Q1_N": float(p1[i]),
             "Q2": float(q2[i]),
@@ -524,6 +525,7 @@ def main() -> None:
 
     write_csv(SUMMARY_OUT, summaries)
     write_csv(PROFILE_OUT, profiles)
+    write_csv(MASS_OUT, mass_diagnostics)
 
     mass_min = min(float(r["m_s2_over_H2_min"]) for r in summaries)
     mass_max = max(float(r["m_s2_over_H2_max"]) for r in summaries)
@@ -544,6 +546,7 @@ def main() -> None:
     print(f"maximum high-K refinement residual: {convergence_max:.9e}")
     print(f"wrote {PROFILE_OUT}")
     print(f"wrote {SUMMARY_OUT}")
+    print(f"wrote {MASS_OUT}")
     print(
         "SCOPE: classical linear entropy stability on finite source-free "
         "straight backgrounds; no quantum-vacuum normalization, particle "
