@@ -1,0 +1,51 @@
+name: Issue 11 source-free radion/Wilson-line FRW audit
+
+on:
+  push:
+    branches:
+      - research/issue11-source-free-frw-20261216
+    paths:
+      - '.github/workflows/issue11-source-free-frw.yml'
+      - 'research/issue11_source_free_radion_wilson_frw_2026-12-16.py'
+      - 'research/ISSUE11_SOURCE_FREE_RADION_WILSON_FRW_2026-12-16.md'
+      - 'research/radion_frw_h4_tracker_integration_2026-12-12.py'
+      - 'requirements.txt'
+  pull_request:
+    paths:
+      - '.github/workflows/issue11-source-free-frw.yml'
+      - 'research/issue11_source_free_radion_wilson_frw_2026-12-16.py'
+      - 'research/ISSUE11_SOURCE_FREE_RADION_WILSON_FRW_2026-12-16.md'
+      - 'research/radion_frw_h4_tracker_integration_2026-12-12.py'
+      - 'requirements.txt'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: issue11-source-free-frw-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source-free-frw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install numerical dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Reproduce source-free radion/Wilson-line FRW grid
+        run: python research/issue11_source_free_radion_wilson_frw_2026-12-16.py
+      - name: Upload source-free FRW diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: issue11-source-free-radion-wilson-frw
+          path: |
+            research/data/issue11_source_free_frw_profile_2026-12-16.csv
+            research/data/issue11_source_free_frw_summary_2026-12-16.csv
+          if-no-files-found: error
