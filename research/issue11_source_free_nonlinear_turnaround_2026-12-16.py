@@ -74,7 +74,8 @@ def write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
         raise ArithmeticError(f"Refusing to write empty CSV: {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
+        fieldnames = list(dict.fromkeys(key for row in rows for key in row))
+        writer = csv.DictWriter(stream, fieldnames=fieldnames, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -584,7 +585,7 @@ def main() -> None:
         )
         max_reflection["q"] = max(max_reflection["q"], float(np.max(np.abs(a[2]-b[2]))))
         max_reflection["p_sum"] = max(
-            max_reflection["p_sum"], float(np.max(np.abs(a[3]+b[3]))
+            max_reflection["p_sum"], float(np.max(np.abs(a[3]+b[3])))
         )
         max_reflection["h"] = max(max_reflection["h"], float(np.max(np.abs(a[4]-b[4]))))
         max_reflection["N"] = max(max_reflection["N"], float(np.max(np.abs(a[5]-b[5]))))
