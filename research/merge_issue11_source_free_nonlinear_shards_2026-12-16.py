@@ -91,8 +91,9 @@ def main(shards_dir: Path) -> None:
             profile_headers = this_profile_header
         if this_profile_header != profile_headers:
             raise ArithmeticError(f"Profile CSV columns differ in shard {shard}.")
-        if this_summary_header != summary_headers:
-            raise ArithmeticError(f"Summary CSV columns differ in shard {shard}.")
+        # Summary headers may differ for shards that contain one of the two
+        # step-refinement rows. The final writer reconstructs the original
+        # union-of-row-keys column order after all shards are merged.
 
         audits = [row for row in summary if row.get("case_index") == "SHARD_AUDIT"]
         if len(audits) != 1:
