@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy.integrate import solve_ivp
+from scipy.integrate import solve_ivp, trapezoid
 
 ROOT = Path(__file__).resolve().parents[1]
 FRW_PATH = ROOT / "research/radion_frw_h4_tracker_integration_2026-12-12.py"
@@ -48,7 +48,6 @@ BETA = math.sqrt(2.0 / 3.0)
 SQRT6 = math.sqrt(6.0)
 SQRT32 = math.sqrt(3.0 / 2.0)
 ZETA5 = 1.0369277551433698852
-POTENTIAL_SCALE = 3.0 * M_CHARGED**6 * (3.0e-17)**2 / math.pi**2 if False else None
 
 
 def load_reference_module():
@@ -100,10 +99,8 @@ def wrap_phase(theta: float) -> float:
 
 
 def make_rhs(frw, g4: float):
-    m4 = float(frw.M4)
     mpsi = float(frw.M_CHARGED)
     beta = math.sqrt(2.0 / 3.0)
-    scale = float(frw.POTENTIAL_SCALE)
 
     def rhs(_n: float, state: np.ndarray):
         u, theta, X, Z, log_h = map(float, state)
@@ -155,8 +152,6 @@ def integrate_case(frw, x_lower: float, x_upper: float, g4: float,
 
     V0 = float(frw.POTENTIAL_SCALE) * U0 / x0**6
     H0 = math.sqrt(V0 / (3.0 * M4**2 * Y20))
-    f0 = M_CHARGED / (g4 * x0)
-    theta_prime0 = SQRT6 * M4 * Z0 / f0
     initial = np.array([u0, theta0, X0, Z0, math.log(H0)], dtype=float)
 
     lower_event = lambda _n, y: float(y[0]) - math.log(x_lower)
@@ -202,7 +197,8 @@ def integrate_case(frw, x_lower: float, x_upper: float, g4: float,
         constraint = float(X[i]**2 + Z[i]**2 + Y2_from_action - 1.0)
         friedmann_max = max(friedmann_max, abs(constraint))
         Vtheta_theta = float(frw.POTENTIAL_SCALE) * Utti / float(x[i])**6
-        mtheta2_over_H2 = Vtheta_theta / (f * f * Hi * Hi)
+        # Potential curvature only; this omits field-space and turn contributions.
+        mtheta_potential2_over_H2 = Vtheta_theta / (f * f * Hi * Hi)
         phase_fraction = abs(Ui - potential_bundle(frw, float(x[i]), math.pi)[0]) / max(
             abs(potential_bundle(frw, float(x[i]), math.pi)[0]), 1e-300
         )
@@ -223,7 +219,7 @@ def integrate_case(frw, x_lower: float, x_upper: float, g4: float,
             "H_GeV": Hi,
             "w_scalar_total": float(w_scalar[i]),
             "epsilon_H": float(epsilon_h[i]),
-            "mtheta2_over_H2": float(mtheta2_over_H2),
+            "mtheta_potential2_over_H2": float(mtheta_potential2_over_H2),
             "phase_barrier_fraction": float(phase_fraction),
             "friedmann_constraint_residual": constraint,
         })
@@ -235,7 +231,7 @@ def integrate_case(frw, x_lower: float, x_upper: float, g4: float,
 
     radiation_mask = np.abs(w_scalar - 1.0 / 3.0) <= RADIATION_LIKE_TOLERANCE
     radiation_like_efolds = float(
-        np.trapezoid(radiation_mask.astype(float), n_grid)
+        trapezoid(radiation_mask.astype(float), x=n_grid)
     ) if len(n_grid) > 1 else 0.0
     if np.any(radiation_mask):
         first = int(np.flatnonzero(radiation_mask)[0])
@@ -263,13 +259,13 @@ def integrate_case(frw, x_lower: float, x_upper: float, g4: float,
         "w_scalar_final": float(w_scalar[-1]),
         "w_scalar_min": float(np.min(w_scalar)),
         "w_scalar_max": float(np.max(w_scalar)),
-        "mean_w_scalar": float(np.trapezoid(w_scalar, n_grid) / n_final) if n_final > 0 else float(w_scalar[0]),
-        "radiation_like_efolds_abs_w_minus_1_3_le_0_05": radiation_like_efolds,
-        "radiation_like_first_N": radiation_like_start,
-        "radiation_like_last_N": radiation_like_end,
-        "radiation_like_span_N": radiation_like_span,
-        "mtheta_over_H_initial": math.sqrt(max(float(rows[0]["mtheta2_over_H2"]), 0.0)),
-        "mtheta_over_H_final": math.sqrt(max(float(rows[-1]["mtheta2_over_H2"]), 0.0)),
+        "mean_w_scalar": float(trapezoid(w_scalar, x=n_grid) / n_final) if n_final > 0 else float(w_scalar[0]),
+        "radiation_like_total_efolds_abs_w_minus_1_3_le_0_05": radiation_like_efolds,
+        "radiation_like_sampled_first_N": radiation_like_start,
+        "radiation_like_sampled_last_N": radiation_like_end,
+        "radiation_like_first_to_last_span_N_not_assumed_contiguous": radiation_like_span,
+        "mtheta_potential_over_H_initial": math.sqrt(max(float(rows[0]["mtheta_potential2_over_H2"]), 0.0)),
+        "mtheta_potential_over_H_final": math.sqrt(max(float(rows[-1]["mtheta_potential2_over_H2"]), 0.0)),
         "phase_barrier_fraction_initial": float(rows[0]["phase_barrier_fraction"]),
         "phase_barrier_fraction_final": float(rows[-1]["phase_barrier_fraction"]),
         "friedmann_max_abs_residual": friedmann_max,
@@ -289,10 +285,10 @@ def reflection_audit(rows_by_case: dict[tuple, list[dict[str, Any]]]) -> dict[st
         g4, X0, Z0, delta = key
         partner_key = (g4, X0, -Z0, -delta)
         if partner_key not in rows_by_case:
-            continue
+            raise ArithmeticError(f"Missing reflection partner for case {key}.")
         partner = rows_by_case[partner_key]
         if len(rows) != len(partner):
-            continue
+            raise ArithmeticError(f"Reflection pair has different profile lengths: {key}.")
         for a, b in zip(rows, partner):
             max_x = max(max_x, abs(float(a["x"]) - float(b["x"])))
             # Reflection about pi: theta' = -theta' and theta-pi changes sign.
@@ -303,7 +299,10 @@ def reflection_audit(rows_by_case: dict[tuple, list[dict[str, Any]]]) -> dict[st
             max_X = max(max_X, abs(float(a["X"]) - float(b["X"])))
             max_Z = max(max_Z, abs(float(a["Z"]) + float(b["Z"])))
             max_H = max(max_H, abs(float(a["H_GeV"]) - float(b["H_GeV"])))
+    if not rows_by_case:
+        raise ArithmeticError("The reflection audit received no trajectories.")
     return {
+        "reflection_cases_checked": float(len(rows_by_case)),
         "max_abs_x_residual": max_x,
         "max_abs_reflected_phase_sum": max_theta,
         "max_abs_X_residual": max_X,
@@ -328,10 +327,11 @@ def main() -> None:
         lambda_values.append(-BETA * (float(x) * Ux / U - 6.0))
     lambda_min = float(min(lambda_values))
     lambda_max = float(max(lambda_values))
-    if lambda_min**2 <= 6.0:
-        raise ArithmeticError("The selected window does not satisfy the steep-potential diagnostic lambda^2 > 6.")
+    lambda2_min = float(min(value * value for value in lambda_values))
+    if lambda2_min <= 6.0:
+        raise ArithmeticError("The selected window does not satisfy lambda_eff^2 > 6.")
     print(f"lambda_eff range = [{lambda_min:.9f}, {lambda_max:.9f}]")
-    print(f"lambda_eff^2 minimum = {lambda_min**2:.9f} (> 6)")
+    print(f"minimum lambda_eff^2 = {lambda2_min:.9f} (> 6)")
 
     summary_rows: list[dict[str, Any]] = []
     profile_rows: list[dict[str, Any]] = []
