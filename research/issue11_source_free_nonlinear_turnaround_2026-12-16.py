@@ -179,7 +179,9 @@ class SourceFreeSystem:
 
     def events(self, x0: float):
         def potential_zero(_tau, state):
-            return self.potential(math.exp(float(state[0]), float(state[1]))["U"]
+            x = math.exp(float(state[0]))
+            theta = float(state[1])
+            return self.potential(x, theta)["U"]
 
         def hubble_zero(_tau, state):
             return float(state[4])
