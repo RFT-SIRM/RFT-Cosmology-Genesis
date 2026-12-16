@@ -8,6 +8,7 @@ or by V, so the integration can cross both V=0 and H=0.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import importlib.util
 import math
@@ -559,7 +560,7 @@ def linear_entropy_solution(system: SourceFreeSystem, background: dict[str, Any]
     return Q * x / x0
 
 
-def main() -> None:
+def main(shard_index: int | None = None) -> None:
     source_free = load_module("issue11_source_free", SOURCE_FREE_PATH)
     frw = source_free.load_reference_module()
     system = SourceFreeSystem(frw, source_free)
@@ -583,17 +584,49 @@ def main() -> None:
     print(f"Potential derivative/source residual: {max(derivative_audit.values()):.3e}")
     print(f"Cached potential-kernel scaled residual: {kernel_residual:.3e} (limit 1e-12)")
 
+    all_groups = [(gi, xi) for gi in range(len(G4_VALUES)) for xi in range(len(X_VALUES))]
+    if shard_index is None:
+        selected_groups = set(all_groups)
+        summary_path = SUMMARY_OUT
+        profile_path = PROFILE_OUT
+        shard_label = "full-grid"
+    else:
+        if not 0 <= shard_index < 6:
+            raise ValueError(f"Shard index must be in [0, 5], got {shard_index}.")
+        gi = shard_index // 2
+        first_xi = 2 * (shard_index % 2)
+        selected_groups = {(gi, first_xi), (gi, first_xi + 1)}
+        summary_path = SUMMARY_OUT.with_name(
+            f"{SUMMARY_OUT.stem}_shard_{shard_index}{SUMMARY_OUT.suffix}"
+        )
+        profile_path = PROFILE_OUT.with_name(
+            f"{PROFILE_OUT.stem}_shard_{shard_index}{PROFILE_OUT.suffix}"
+        )
+        shard_label = f"shard {shard_index}/5"
+
+    total_primary = (
+        len(G4_VALUES) * len(X_VALUES) * len(Z_VALUES) * len(PHASE_OFFSETS)
+    )
+    expected_primary = len(selected_groups) * len(Z_VALUES) * len(PHASE_OFFSETS)
+    print(f"Execution partition: {shard_label}; selected (g4, X0) groups={sorted(selected_groups)}")
+    print(f"Primary trajectories in this execution: {expected_primary}/{total_primary}")
+
     summaries: list[dict[str, Any]] = []
     profiles: list[dict[str, Any]] = []
     bundles: dict[tuple, dict[str, Any]] = {}
-    case_index = 0
-    expected_primary = len(G4_VALUES) * len(X_VALUES) * len(Z_VALUES) * len(PHASE_OFFSETS)
+    completed_primary = 0
 
-    for g4 in G4_VALUES:
-        for X0 in X_VALUES:
-            for Z0 in Z_VALUES:
-                for delta0 in PHASE_OFFSETS:
-                    case_index += 1
+    for gi, g4 in enumerate(G4_VALUES):
+        for xi, X0 in enumerate(X_VALUES):
+            if (gi, xi) not in selected_groups:
+                continue
+            for zi, Z0 in enumerate(Z_VALUES):
+                for di, delta0 in enumerate(PHASE_OFFSETS):
+                    completed_primary += 1
+                    case_index = (
+                        ((gi * len(X_VALUES) + xi) * len(Z_VALUES) + zi)
+                        * len(PHASE_OFFSETS) + di + 1
+                    )
                     summary, profile, bundle = system.integrate(
                         float(X0), float(Z0), float(delta0), float(g4), case_index
                     )
@@ -602,25 +635,25 @@ def main() -> None:
                     key = (float(g4), float(X0), float(Z0), float(delta0))
                     bundles[key] = bundle
                     print(
-                        f"[{case_index}/{expected_primary}] g4={g4:.6g}, X0={X0:+.2f}, "
-                        f"Z0={Z0:+.2f}, delta0={delta0:+.2f}; "
-                        f"tau={summary['tau_final_Href_t']:.6g}, "
+                        f"[{completed_primary}/{expected_primary}] case={case_index}; "
+                        f"g4={g4:.6g}, X0={X0:+.2f}, Z0={Z0:+.2f}, "
+                        f"delta0={delta0:+.2f}; tau={summary['tau_final_Href_t']:.6g}, "
                         f"steps={summary['solver_steps']}, "
                         f"V0={summary['potential_zero_crossings']}, "
                         f"H0={summary['hubble_zero_crossings']}, "
                         f"end={summary['termination']}",
                         flush=True,
                     )
-                    if case_index % 10 == 0 or case_index == expected_primary:
-                        write_csv(SUMMARY_OUT, summaries)
-                        write_csv(PROFILE_OUT, profiles)
+                    if completed_primary % 10 == 0 or completed_primary == expected_primary:
+                        write_csv(summary_path, summaries)
+                        write_csv(profile_path, profiles)
                         print(
-                            f"checkpoint saved: {case_index}/{expected_primary} trajectories",
+                            f"checkpoint saved: {completed_primary}/{expected_primary} "
+                            f"trajectories for {shard_label}",
                             flush=True,
                         )
 
-    # Refine the maximum step independently on one straight and one rotating
-    # trajectory. The tolerances stay fixed; only the step ceiling is halved.
+    # Keep each step-refinement trajectory in the same shard as its baseline.
     step_refinement_rows = []
     refinement_cases = (
         (float(G4_VALUES[0]), 0.10, 0.0, 0.0),
@@ -628,9 +661,12 @@ def main() -> None:
     )
     for refinement_index, key in enumerate(refinement_cases, start=1):
         g4, X0, Z0, delta0 = key
+        group = (G4_VALUES.index(g4), X_VALUES.index(X0))
+        if group not in selected_groups:
+            continue
         base_bundle = bundles[key]
         _refined_summary, _refined_profile, refined_bundle = system.integrate(
-            X0, Z0, delta0, g4, expected_primary + refinement_index,
+            X0, Z0, delta0, g4, total_primary + refinement_index,
             max_step=MAX_STEP / 2.0,
         )
         base_result = base_bundle["result"]
@@ -692,16 +728,15 @@ def main() -> None:
             flush=True,
         )
 
-    # Additional infinitesimal-displacement cases validate the nonlinear
-    # integrator against the covariant linear entropy equation on each
-    # straight source-free background (one reference per g4 and X0).
+    # Small-amplitude checks are also colocated with their straight backgrounds.
     linear_validation_rows = []
-    for g4 in G4_VALUES:
-        for X0 in X_VALUES:
+    for gi, g4 in enumerate(G4_VALUES):
+        for xi, X0 in enumerate(X_VALUES):
+            if (gi, xi) not in selected_groups:
+                continue
             base_key = (float(g4), float(X0), 0.0, 0.0)
             base_bundle = bundles[base_key]
-            small_index = case_index + 1
-            case_index += 1
+            small_index = total_primary + gi * len(X_VALUES) + xi + 1
             small_summary, small_profile, small_bundle = system.integrate(
                 float(X0), 0.0, SMALL_PHASE_AMPLITUDE, float(g4),
                 small_index, linear_validation=True
@@ -736,8 +771,7 @@ def main() -> None:
                     f"g4={g4}, X0={X0}, residual={relative_error}"
                 )
 
-    # Reflection orbits: (delta,Z)->(-delta,-Z). Compare solutions on a common
-    # physical-time interval, not at equal e-folds.
+    # Reflected pairs are contained in each complete (g4, X0) group.
     max_reflection = {
         "u": 0.0, "theta_sum": 0.0, "q": 0.0, "p_sum": 0.0, "h": 0.0, "N": 0.0
     }
@@ -778,7 +812,6 @@ def main() -> None:
     if reflection_max > REFLECTION_TOLERANCE:
         raise ArithmeticError(f"Nonlinear reflection symmetry failed: {max_reflection}")
 
-    # Include linear-validation errors in a small machine-readable summary table.
     for row in linear_validation_rows:
         summaries.append({
             "case_index": float("nan"),
@@ -790,35 +823,35 @@ def main() -> None:
             "linear_validation_relative_error": row["maximum_linear_vs_nonlinear_relative_error"],
         })
 
+    finite_step_event_errors = [
+        float(row[name])
+        for row in step_refinement_rows
+        for name in (
+            "first_potential_zero_time_relative_error",
+            "first_hubble_zero_time_relative_error",
+        )
+        if math.isfinite(float(row[name]))
+    ]
     summary_global = {
         "total_nonlinear_trajectories": len(bundles) + len(linear_validation_rows),
         "unique_reflection_orbits": unique_orbits,
-        "first_V_zero_found": sum(math.isfinite(float(r["first_V_zero_tau"])) for r in summaries if r.get("termination") != "linear_validation_only"),
-        "first_H_zero_found": sum(math.isfinite(float(r["first_H_zero_tau"])) for r in summaries if r.get("termination") != "linear_validation_only"),
+        "first_V_zero_found": sum(math.isfinite(float(r["first_V_zero_tau"])) for r in summaries if r.get("termination") != "linear_validation_only" and "first_V_zero_tau" in r),
+        "first_H_zero_found": sum(math.isfinite(float(r["first_H_zero_tau"])) for r in summaries if r.get("termination") != "linear_validation_only" and "first_H_zero_tau" in r),
         "max_friedmann_residual": max(float(r["friedmann_max_relative_residual"]) for r in summaries if "friedmann_max_relative_residual" in r),
         "max_constraint_derivative_residual": max(float(r["constraint_derivative_max_relative_residual"]) for r in summaries if "constraint_derivative_max_relative_residual" in r),
         "max_angular_momentum_residual": max(float(r["canonical_angular_momentum_torque_max_relative_residual"]) for r in summaries if "canonical_angular_momentum_torque_max_relative_residual" in r),
         "max_reflection_residual": reflection_max,
         "max_small_amplitude_linear_error": max(float(r["maximum_linear_vs_nonlinear_relative_error"]) for r in linear_validation_rows),
         "max_step_refinement_relative_error": max(
-            float(r["maximum_state_relative_error"]) for r in step_refinement_rows
+            (float(r["maximum_state_relative_error"]) for r in step_refinement_rows),
+            default=0.0,
         ),
         "max_step_refinement_phase_absolute_error": max(
-            float(r["maximum_phase_absolute_error"]) for r in step_refinement_rows
+            (float(r["maximum_phase_absolute_error"]) for r in step_refinement_rows),
+            default=0.0,
         ),
         "max_step_refinement_event_time_relative_error": max(
-            max(
-                float(r[name]) for name in (
-                    "first_potential_zero_time_relative_error",
-                    "first_hubble_zero_time_relative_error",
-                ) if math.isfinite(float(r[name]))
-            ) if any(
-                math.isfinite(float(r[name])) for name in (
-                    "first_potential_zero_time_relative_error",
-                    "first_hubble_zero_time_relative_error",
-                )
-            ) else 0.0
-            for r in step_refinement_rows
+            finite_step_event_errors, default=0.0
         ),
     }
 
@@ -828,19 +861,29 @@ def main() -> None:
             **row,
         })
 
-    # Add a global metadata row; all trajectory rows remain individually identifiable.
-    global_row = {
-        "case_index": "GLOBAL_AUDIT",
-        **summary_global,
-        **{f"reflection_{key}_max_residual": value for key, value in max_reflection.items()},
-    }
-    summaries.append(global_row)
+    if shard_index is None:
+        final_row = {
+            "case_index": "GLOBAL_AUDIT",
+            **summary_global,
+            **{f"reflection_{key}_max_residual": value for key, value in max_reflection.items()},
+        }
+    else:
+        final_row = {
+            "case_index": "SHARD_AUDIT",
+            "shard_index": shard_index,
+            "primary_trajectory_count": len(bundles),
+            "linear_validation_count": len(linear_validation_rows),
+            "step_refinement_count": len(step_refinement_rows),
+            **summary_global,
+            **{f"reflection_{key}_max_residual": value for key, value in max_reflection.items()},
+        }
+    summaries.append(final_row)
 
-    write_csv(SUMMARY_OUT, summaries)
-    write_csv(PROFILE_OUT, profiles)
+    write_csv(summary_path, summaries)
+    write_csv(profile_path, profiles)
 
-    print(f"completed nonlinear trajectories: {len(bundles) + len(linear_validation_rows)}")
-    print(f"unique reflection orbits checked: {unique_orbits}")
+    print(f"completed nonlinear trajectories in {shard_label}: {len(bundles) + len(linear_validation_rows)}")
+    print(f"unique reflection orbits checked in {shard_label}: {unique_orbits}")
     print(f"trajectories reaching V=0: {summary_global['first_V_zero_found']}")
     print(f"trajectories reaching H=0: {summary_global['first_H_zero_found']}")
     print(f"maximum relative Friedmann residual: {summary_global['max_friedmann_residual']:.9e}")
@@ -850,8 +893,8 @@ def main() -> None:
     print(f"maximum small-amplitude linear comparison error: {summary_global['max_small_amplitude_linear_error']:.9e}")
     print(f"maximum step-refinement state error: {summary_global['max_step_refinement_relative_error']:.9e}")
     print(f"maximum step-refinement event-time error: {summary_global['max_step_refinement_event_time_relative_error']:.9e}")
-    print(f"wrote {PROFILE_OUT}")
-    print(f"wrote {SUMMARY_OUT}")
+    print(f"wrote {profile_path}")
+    print(f"wrote {summary_path}")
     print(
         "SCOPE: classical homogeneous nonlinear two-field evolution on a finite "
         "field/time domain; no radiation bath, quantum production, or thermalization."
@@ -859,4 +902,12 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(
+        description="Run the full nonlinear grid or one deterministic CI shard."
+    )
+    parser.add_argument(
+        "--shard-index", type=int, default=None,
+        help="Optional matrix shard index in [0, 5].",
+    )
+    arguments = parser.parse_args()
+    main(shard_index=arguments.shard_index)
