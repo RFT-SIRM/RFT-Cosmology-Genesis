@@ -887,6 +887,7 @@ class SourceFreeSystem:
             "result": result,
             "efold_result": efold_result,
             "cosmic_result": cosmic_result,
+            "time_quadrature": tau_quadrature,
             "tau_switch": tau_switch,
             "H_ref": H_ref,
             "g4": g4,
