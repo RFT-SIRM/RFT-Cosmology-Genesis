@@ -1,0 +1,53 @@
+name: Issue 11 source-free nonlinear radion/Wilson-line turnaround
+
+on:
+  push:
+    branches:
+      - research/issue11-source-free-nonlinear-turnaround-20261216
+    paths:
+      - '.github/workflows/issue11-source-free-nonlinear-turnaround.yml'
+      - 'research/issue11_source_free_nonlinear_turnaround_2026-12-16.py'
+      - 'research/issue11_source_free_radion_wilson_frw_2026-12-16.py'
+      - 'research/radion_frw_h4_tracker_integration_2026-12-12.py'
+      - 'requirements.txt'
+  pull_request:
+    paths:
+      - '.github/workflows/issue11-source-free-nonlinear-turnaround.yml'
+      - 'research/issue11_source_free_nonlinear_turnaround_2026-12-16.py'
+      - 'research/issue11_source_free_radion_wilson_frw_2026-12-16.py'
+      - 'research/radion_frw_h4_tracker_integration_2026-12-12.py'
+      - 'requirements.txt'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: issue11-source-free-nonlinear-turnaround-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nonlinear-source-free:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install numerical dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Compile nonlinear source-free integrator
+        run: python -m py_compile research/issue11_source_free_nonlinear_turnaround_2026-12-16.py
+      - name: Run nonlinear source-free cosmic-time grid
+        run: python research/issue11_source_free_nonlinear_turnaround_2026-12-16.py
+      - name: Upload nonlinear source-free diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: issue11-source-free-nonlinear-turnaround
+          path: |
+            research/data/issue11_source_free_nonlinear_turnaround_summary_2026-12-16.csv
+            research/data/issue11_source_free_nonlinear_turnaround_profile_2026-12-16.csv
+          if-no-files-found: error
