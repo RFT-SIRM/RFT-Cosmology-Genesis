@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy.integrate import solve_ivp, trapezoid
+from scipy.integrate import cumulative_trapezoid, solve_ivp, trapezoid
 
 ROOT = Path(__file__).resolve().parents[1]
 FRW_PATH = ROOT / "research/radion_frw_h4_tracker_integration_2026-12-12.py"
@@ -225,10 +225,19 @@ def integrate_case(frw, x_lower: float, x_upper: float, g4: float,
             "friedmann_constraint_residual": constraint,
         })
 
-    # Numerical continuity identity: d ln rho / dN + 3(1+w) = 0.
+    # Differential and integrated continuity identities:
+    # d ln(rho_phi)/dN + 3(1+w_phi)=0, with rho_phi=3 M4^2 H^2.
     dlogrho_dN = np.gradient(2.0 * log_h, n_grid, edge_order=2)
-    continuity = dlogrho_dN + 3.0 * (1.0 + w_scalar)
-    continuity_max = float(np.max(np.abs(continuity[2:-2]))) if len(continuity) > 4 else 0.0
+    continuity_differential = dlogrho_dN + 3.0 * (1.0 + w_scalar)
+    continuity_differential_max = (
+        float(np.max(np.abs(continuity_differential[2:-2])))
+        if len(n_grid) > 4 else 0.0
+    )
+    continuity_integral = (
+        2.0 * (log_h - log_h[0])
+        + cumulative_trapezoid(3.0 * (1.0 + w_scalar), x=n_grid, initial=0.0)
+    )
+    continuity_integral_max = float(np.max(np.abs(continuity_integral)))
 
     radiation_mask = np.abs(w_scalar - 1.0 / 3.0) <= RADIATION_LIKE_TOLERANCE
     radiation_like_efolds = float(
@@ -270,7 +279,8 @@ def integrate_case(frw, x_lower: float, x_upper: float, g4: float,
         "phase_barrier_fraction_initial": float(rows[0]["phase_barrier_fraction"]),
         "phase_barrier_fraction_final": float(rows[-1]["phase_barrier_fraction"]),
         "friedmann_max_abs_residual": friedmann_max,
-        "scalar_continuity_max_abs_residual": continuity_max,
+        "scalar_continuity_integral_max_abs_residual": continuity_integral_max,
+        "scalar_continuity_differential_grid_diagnostic": continuity_differential_max,
         "termination": (
             "x_lower" if len(solution.t_events[0]) else
             "x_upper" if len(solution.t_events[1]) else
@@ -364,8 +374,8 @@ def main() -> None:
                     )
                     if summary["friedmann_max_abs_residual"] > FRIEDMANN_TOLERANCE:
                         raise ArithmeticError(f"Friedmann residual failed in case {case_index}.")
-                    if summary["scalar_continuity_max_abs_residual"] > CONTINUITY_TOLERANCE:
-                        raise ArithmeticError(f"Scalar continuity residual failed in case {case_index}.")
+                    if summary["scalar_continuity_integral_max_abs_residual"] > CONTINUITY_TOLERANCE:
+                        raise ArithmeticError(f"Integrated scalar continuity residual failed in case {case_index}.")
                     summary_rows.append(summary)
                     profile_rows.extend(profile)
                     case_rows[(g4, X0, Z0, delta0)] = profile
@@ -412,7 +422,8 @@ def main() -> None:
     print(f"potential-only angular curvature/H^2 range: [{min(signed_m2):.9e}, {max(signed_m2):.9e}]")
     print(f"reflection audit max residual: {reflection_max:.9e}")
     print(f"Friedmann max residual: {max(float(r['friedmann_max_abs_residual']) for r in summary_rows):.9e}")
-    print(f"continuity max residual: {max(float(r['scalar_continuity_max_abs_residual']) for r in summary_rows):.9e}")
+    print(f"integrated continuity max residual: {max(float(r['scalar_continuity_integral_max_abs_residual']) for r in summary_rows):.9e}")
+    print(f"differential continuity grid diagnostic max: {max(float(r['scalar_continuity_differential_grid_diagnostic']) for r in summary_rows):.9e}")
     print(f"wrote {PROFILE_CSV}")
     print(f"wrote {SUMMARY_CSV}")
     print("SCOPE: finite-time source-free homogeneous two-field system; no matter/radiation fluid or particle backreaction.")
