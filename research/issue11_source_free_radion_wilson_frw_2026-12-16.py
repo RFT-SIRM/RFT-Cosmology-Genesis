@@ -370,7 +370,20 @@ def main() -> None:
                     case_rows[(g4, X0, Z0, delta0)] = profile
 
     reflection = reflection_audit(case_rows)
-    reflection_max = max(reflection.values())
+    expected_unique_orbits = (
+        len(G4_VALUES) * len(X_VALUES)
+        * ((len(Z_VALUES) * len(PHASE_OFFSETS) + 1) // 2)
+    )
+    if int(reflection["unique_reflection_orbits_checked"]) != expected_unique_orbits:
+        raise ArithmeticError(
+            "Reflection audit did not cover the expected number of unique orbits: "
+            f"{reflection['unique_reflection_orbits_checked']} != {expected_unique_orbits}"
+        )
+    reflection_residuals = {
+        key: value for key, value in reflection.items()
+        if key != "unique_reflection_orbits_checked"
+    }
+    reflection_max = max(reflection_residuals.values())
     if reflection_max > REFLECTION_TOLERANCE:
         raise ArithmeticError(f"Reflection-symmetry audit failed: {reflection}")
 
