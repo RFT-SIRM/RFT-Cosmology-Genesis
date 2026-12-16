@@ -2,11 +2,13 @@
 
 This integrates only the two scalar zero modes from the existing reduced
 5D action. There is no radiation fluid, phenomenological source, CS term,
-or external energy-exchange term in the equations. It evolves from just
-inside the H4/tracker window until the first U_r=0 surface, a declared
-small-x domain boundary, or the maximum integration time. The local
-H4/tracker interval is tracked as a diagnostic, not used as an artificial
-integration endpoint.
+or external energy-exchange term in the equations. The one-loop massive
+Wilson-line potential and field-space metric are taken from the repository's
+existing reference calculation.
+
+The calculation is restricted to the positive-potential H4/local-slope
+window selected for r=0.005. It tests finite-time phase sensitivity and the
+scalar-only equation of state; it does not claim a complete cosmology.
 """
 from __future__ import annotations
 
@@ -168,30 +170,37 @@ def make_rhs(frw, g4: float):
     m4 = float(frw.M4)
     mpsi = float(frw.M_CHARGED)
     beta = math.sqrt(2.0 / 3.0)
-    potential_scale = float(frw.POTENTIAL_SCALE)
 
     def rhs(_n: float, state: np.ndarray):
         u, theta, X, Z, log_h = map(float, state)
         x = math.exp(u)
         U, Ux, Utheta, _Utt = potential_bundle(frw, x, theta)
+        if U <= 0.0:
+            raise ArithmeticError("The trajectory left the positive-potential branch.")
+
+        Y2 = 1.0 - X * X - Z * Z
+        if Y2 <= 0.0:
+            raise ArithmeticError("The scalar-only Friedmann constraint lost Y^2 > 0.")
+
         f = mpsi / (g4 * x)
-        H2 = math.exp(2.0 * log_h)
+        lambda_chi = -beta * (x * Ux / U - 6.0)
+        lambda_theta = -m4 * Utheta / (f * U)
         epsilon_h = 3.0 * (X * X + Z * Z)
         theta_prime = SQRT6 * m4 * Z / f
 
-        # Evaluate the canonical potential forces directly instead of
-        # dividing by U. This remains regular as U approaches zero.
-        V_chi = (
-            beta * potential_scale * (x * Ux - 6.0 * U)
-            / (m4 * x**6)
-        )
-        V_theta = potential_scale * Utheta / x**6
-        chi_force = -V_chi / (SQRT6 * m4 * H2)
-        theta_force = -V_theta / (SQRT6 * m4 * f * H2)
-
         # No Omega_r state or radiation source appears here.
-        X_prime = -3.0 * X - 2.0 * Z * Z + chi_force + epsilon_h * X
-        Z_prime = -3.0 * Z + 2.0 * X * Z + theta_force + epsilon_h * Z
+        X_prime = (
+            -3.0 * X
+            - 2.0 * Z * Z
+            + SQRT32 * lambda_chi * Y2
+            + epsilon_h * X
+        )
+        Z_prime = (
+            -3.0 * Z
+            + 2.0 * X * Z
+            + SQRT32 * lambda_theta * Y2
+            + epsilon_h * Z
+        )
         log_h_prime = -epsilon_h
         return [2.0 * X, theta_prime, X_prime, Z_prime, log_h_prime]
 
@@ -214,19 +223,12 @@ def integrate_case(frw, x_lower: float, x_upper: float, x_initial: float, g4: fl
     H0 = math.sqrt(V0 / (3.0 * M4**2 * Y20))
     initial = np.array([u0, theta0, X0, Z0, math.log(H0)], dtype=float)
 
-    def potential_zero_event(_n, y):
-        x_event = math.exp(float(y[0]))
-        return potential_bundle(frw, x_event, float(y[1]))[0]
-
-    potential_zero_event.terminal = True
-    potential_zero_event.direction = -1
-
-    x_floor = 1.0
-    def lower_domain_event(_n, y):
-        return math.exp(float(y[0])) - x_floor
-
-    lower_domain_event.terminal = True
-    lower_domain_event.direction = -1
+    lower_event = lambda _n, y: float(y[0]) - math.log(x_lower)
+    lower_event.terminal = True
+    lower_event.direction = -1
+    upper_event = lambda _n, y: float(y[0]) - math.log(x_upper)
+    upper_event.terminal = True
+    upper_event.direction = 1
 
     solution = solve_ivp(
         make_rhs(frw, g4),
@@ -237,7 +239,7 @@ def integrate_case(frw, x_lower: float, x_upper: float, x_initial: float, g4: fl
         atol=ATOL,
         max_step=MAX_STEP,
         dense_output=True,
-        events=(potential_zero_event, lower_domain_event),
+        events=(lower_event, upper_event),
     )
     if not solution.success:
         raise RuntimeError(f"Case {case_index}: {solution.message}")
@@ -278,7 +280,6 @@ def integrate_case(frw, x_lower: float, x_upper: float, x_initial: float, g4: fl
             "N": float(n_grid[i]),
             "x": float(x[i]),
             "inside_local_H4_tracker_window": bool(x_lower <= x[i] <= x_upper),
-            "phase_barrier_relative_to_theta_pi": float(phase_fraction),
             "theta_unwrapped": float(theta[i]),
             "delta_theta_to_pi": wrap_phase(float(theta[i])),
             "X": float(X[i]),
@@ -334,11 +335,7 @@ def integrate_case(frw, x_lower: float, x_upper: float, x_initial: float, g4: fl
         "final_phase_offset_to_pi": wrap_phase(float(theta[-1])),
         "phase_drift_radians": float(theta[-1] - theta0),
         "phase_turns": float((theta[-1] - theta0) / (2.0 * math.pi)),
-        "N_first_exit_local_H4_tracker_window": float(n_grid[np.flatnonzero(~np.array([row["inside_local_H4_tracker_window"] for row in rows], dtype=bool))[0]]) if np.any(~np.array([row["inside_local_H4_tracker_window"] for row in rows], dtype=bool)) else "",
-        "first_local_window_exit_direction": (
-            "below_lower" if float(x[np.flatnonzero(~np.array([row["inside_local_H4_tracker_window"] for row in rows], dtype=bool))[0]]) < x_lower
-            else "above_upper"
-        ) if np.any(~np.array([row["inside_local_H4_tracker_window"] for row in rows], dtype=bool)) else "",
+        "N_exit_local_H4_tracker_window": float(n_grid[np.flatnonzero(x > x_upper)[0]]) if np.any(x > x_upper) else "",
         "w_scalar_initial": float(w_scalar[0]),
         "w_scalar_final": float(w_scalar[-1]),
         "w_scalar_min": float(np.min(w_scalar)),
@@ -356,11 +353,10 @@ def integrate_case(frw, x_lower: float, x_upper: float, x_initial: float, g4: fl
         "scalar_continuity_integral_max_abs_residual": continuity_integral_max,
         "scalar_continuity_differential_grid_diagnostic": continuity_differential_max,
         "termination": (
-            "potential_zero" if len(solution.t_events[0]) else
-            "x_floor" if len(solution.t_events[1]) else
+            "x_lower" if len(solution.t_events[0]) else
+            "x_upper" if len(solution.t_events[1]) else
             "N_max"
         ),
-        "U_at_termination": float(potential_bundle(frw, float(x[-1]), float(theta[-1]))[0]),
     }
     return summary, rows
 
@@ -428,7 +424,6 @@ def main() -> None:
         - potential_bundle(frw, x_initial, math.pi)[0]
     ) / abs(potential_bundle(frw, x_initial, math.pi)[0])
     print(f"initial phase-barrier fraction at |delta theta|=1: {initial_barrier:.9e}")
-    print("integration endpoint: first U_r=0 crossing, x=1 domain floor, or N_MAX")
     derivative_audit = derivative_consistency_audit(
         frw, (x_initial, math.sqrt(x_initial * x_upper), x_upper)
     )
