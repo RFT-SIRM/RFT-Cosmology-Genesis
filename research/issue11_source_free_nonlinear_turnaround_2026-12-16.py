@@ -828,6 +828,7 @@ class SourceFreeSystem:
             "physical_time_final_GeV_inverse": float(tau_final/H_ref),
             "H_final_GeV_signed": float(H_ref*h[-1]),
             "V_final_GeV4": float(final_data["V"]),
+            "termination": termination,
             "scalar_w_final": float(
                 (q[-1]**2+p[-1]**2-final_data["V"]/(3.0*self.M4**2*H_ref**2))/rho_final
             ) if abs(rho_final) > 1e-14 else float("nan"),
