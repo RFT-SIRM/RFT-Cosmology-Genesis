@@ -21,6 +21,10 @@ X_COUNT = 4
 Z_COUNT = 3
 PHASE_COUNT = 5
 REFLECTION_TOLERANCE = 2e-6
+LINEAR_VALIDATION_TOLERANCE = 2.0e-5
+LINEAR_MODE_CONVERGENCE_TOLERANCE = 2.0e-6
+LINEAR_LIOUVILLE_TOLERANCE = 2.0e-6
+LINEAR_MAX_PHASE_DEVIATION = 1.0e-3
 
 
 def read_csv(path: Path) -> tuple[list[str], list[dict[str, str]]]:
@@ -241,6 +245,19 @@ def main(cases_dir: Path) -> None:
             number(row, "linear_validation_relative_error")
             for row in linear_metadata_rows
         ),
+        "max_small_amplitude_linear_mode_convergence_error": max(
+            number(row, "linear_validation_mode_convergence_relative_error")
+            for row in linear_metadata_rows
+        ),
+        "max_small_amplitude_linear_liouville_residual": max(
+            number(row, "linear_validation_liouville_max_relative_residual")
+            for row in linear_metadata_rows
+        ),
+        "max_small_amplitude_linear_phase_deviation": max(
+            number(row, "linear_validation_max_abs_phase_deviation")
+            for row in linear_metadata_rows
+        ),
+
         "max_step_refinement_relative_error": max(
             (number(row, "maximum_state_relative_error") for row in refinement_rows),
             default=0.0,
@@ -251,6 +268,26 @@ def main(cases_dir: Path) -> None:
         ),
         "max_step_refinement_event_time_relative_error": max(finite_event_errors, default=0.0),
     }
+    linear_error_max = summary_global["max_small_amplitude_linear_error"]
+    linear_mode_max = summary_global["max_small_amplitude_linear_mode_convergence_error"]
+    linear_liouville_max = summary_global["max_small_amplitude_linear_liouville_residual"]
+    linear_phase_max = summary_global["max_small_amplitude_linear_phase_deviation"]
+    linear_checks = (
+        ("small-amplitude nonlinear/linear error", linear_error_max, LINEAR_VALIDATION_TOLERANCE),
+        ("linear-mode refinement error", linear_mode_max, LINEAR_MODE_CONVERGENCE_TOLERANCE),
+        ("linear-mode Liouville residual", linear_liouville_max, LINEAR_LIOUVILLE_TOLERANCE),
+    )
+    failed_linear_checks = [
+        f"{name}={value:.3e} > {tolerance:.3e}"
+        for name, value, tolerance in linear_checks if value > tolerance
+    ]
+    if linear_phase_max > LINEAR_MAX_PHASE_DEVIATION*(1.0+2.0e-6):
+        failed_linear_checks.append(
+            f"linear phase deviation={linear_phase_max:.3e} > {LINEAR_MAX_PHASE_DEVIATION:.3e}"
+        )
+    if failed_linear_checks:
+        raise ArithmeticError("Global linear-validation audit failed: "+"; ".join(failed_linear_checks))
+
     global_row = {
         "case_index": "GLOBAL_AUDIT",
         **summary_global,
