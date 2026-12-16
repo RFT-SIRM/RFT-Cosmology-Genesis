@@ -211,7 +211,7 @@ def run_one_case(case_id: int, max_step_N: float, max_step_tau: float,
         raise ValueError(f"max_step_tau must be finite and positive, got {max_step_tau}")
     solver = load_solver()
     system, _source_free, _frw = load_system(solver)
-    # The small-amplitude entropy equation is integrated in cosmic time.
+    # The small-amplitude entropy mode uses e-fold time before the chart switch.
     solver.MAX_STEP = max_step_N
     solver.COSMIC_MAX_STEP = max_step_tau
     summaries: list[dict[str, Any]] = []

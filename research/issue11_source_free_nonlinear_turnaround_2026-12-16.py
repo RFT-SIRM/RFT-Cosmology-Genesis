@@ -48,7 +48,6 @@ RTOL = 2.0e-9
 ATOL = 2.0e-11
 MAX_STEP = 5.0e-3  # e-fold step; independently refined to 2.5e-3
 COSMIC_MAX_STEP = 1.0e3  # adaptive signed-cosmic-time step after chart switch
-LINEAR_MAX_STEP = 5.0e-3  # retain the converged linear-mode quadrature resolution
 COSMIC_SWITCH_ENERGY_RATIO = 0.05  # switch before kinetic/negative-potential cancellation drives H to zero
 PROFILE_POINTS = 401
 
@@ -903,39 +902,178 @@ class SourceFreeSystem:
 
 def linear_entropy_solution(system: SourceFreeSystem, background: dict[str, Any],
                             sample_tau: np.ndarray) -> np.ndarray:
-    """Integrate the straight-background covariant entropy mode in cosmic time."""
+    """Integrate the straight-background entropy mode in the regular chart.
+
+    On the expanding e-fold segment, transform
+        Q_{tau tau} + 3 h Q_tau + mu^2 Q = 0
+    using dN/dtau=h and h_tau=-3(q^2+p^2). The result is
+        Q_{NN} + 3 v/h^2 Q_N + mu^2/h^2 Q = 0,
+    where v=V/(3 M4^2 H_ref^2) and h^2=q^2+p^2+v.
+    If the background switches to signed cosmic time, continue Q and Q_tau
+    from the matching surface. This avoids a fixed tiny tau-step over the
+    very long expanding branch while keeping the equation regular at H=0.
+    """
     result = background["result"]
+    efold_result = background["efold_result"]
+    time_quadrature = background["time_quadrature"]
+    cosmic_result = background["cosmic_result"]
+    tau_switch = float(background["tau_switch"])
     H_ref = float(background["H_ref"])
     g4 = float(background["g4"])
     initial = background["initial"]
     q0 = float(initial[2])
+    h0 = float(initial[4])
     x0 = float(background["x0"])
 
-    def rhs(tau: float, Q: np.ndarray):
-        state = result.sol(float(tau))
-        u, theta, q, p, h, N, torque = map(float, state)
-        x = math.exp(u)
-        data = system.potential(x, math.pi)
-        f = system.geometry(x, g4)
-        mass_ref2 = (
+    tau_samples = np.asarray(sample_tau, dtype=float)
+    if (
+        tau_samples.ndim != 1
+        or tau_samples.size == 0
+        or not np.all(np.isfinite(tau_samples))
+        or np.any(np.diff(tau_samples) < 0.0)
+    ):
+        raise ValueError("Linear entropy sample times must be a finite, ordered 1-D array.")
+    if h0 <= 0.0:
+        raise ArithmeticError("Linear entropy initial data require an expanding background.")
+
+    def entropy_mass_over_Href2(x: float, q: float) -> float:
+        data = system.potential(float(x), math.pi)
+        f = system.geometry(float(x), g4)
+        return (
             data["Vtheta_theta"] / (f*f*H_ref**2)
             - BETA * data["Vchi"] / (system.M4*H_ref**2)
             - 4.0*q*q
         )
-        # N-time entropy equation becomes Q_tt + 3 h Q_t + m_s^2/H_ref^2 Q=0.
-        return [float(Q[1]), -3.0*h*float(Q[1]) - mass_ref2*float(Q[0])]
 
-    Q0 = np.array([1.0, -2.0*q0], dtype=float)
-    sol = solve_ivp(
-        rhs, (float(sample_tau[0]), float(sample_tau[-1])), Q0,
-        method="DOP853", rtol=RTOL/5.0, atol=ATOL/5.0,
-        max_step=LINEAR_MAX_STEP, t_eval=sample_tau,
+    def e_fold_rhs(N: float, Q: np.ndarray):
+        u, _theta, q, p, _torque = map(
+            float, efold_result.sol(float(N))
+        )
+        x = math.exp(u)
+        data = system.potential(x, math.pi)
+        v = data["V"] / (3.0*system.M4**2*H_ref**2)
+        h2 = q*q + p*p + v
+        if not math.isfinite(h2) or h2 <= 0.0:
+            raise ArithmeticError(
+                f"Linear entropy e-fold chart reached h^2={h2} at N={N}."
+            )
+        mass = entropy_mass_over_Href2(x, q)
+        return [
+            float(Q[1]),
+            -(3.0*v/h2)*float(Q[1]) - (mass/h2)*float(Q[0]),
+        ]
+
+    N_nodes = np.asarray(efold_result.t, dtype=float)
+    if N_nodes.size < 2 or np.any(np.diff(N_nodes) <= 0.0):
+        raise ArithmeticError("Linear entropy background has no increasing e-fold interval.")
+    tau_nodes = np.asarray(time_quadrature.sol(N_nodes)[0], dtype=float)
+    if tau_nodes.size != N_nodes.size or np.any(np.diff(tau_nodes) <= 0.0):
+        raise ArithmeticError("Linear entropy background has a non-monotone N-to-tau map.")
+
+    tau_tolerance = 32.0*np.finfo(float).eps*max(1.0, abs(tau_switch))
+    if abs(float(tau_nodes[-1])-tau_switch) > tau_tolerance:
+        raise ArithmeticError("Linear entropy chart switch does not match the stored time map.")
+
+    def N_of_tau(tau_value: float) -> float:
+        target = float(tau_value)
+        if target < float(tau_nodes[0])-tau_tolerance:
+            raise ValueError(f"Sample time {target} precedes the e-fold background.")
+        if target > float(tau_nodes[-1])+tau_tolerance:
+            raise ValueError(f"Sample time {target} lies beyond the e-fold chart.")
+        if target <= float(tau_nodes[0]):
+            return float(N_nodes[0])
+        if target >= float(tau_nodes[-1]):
+            return float(N_nodes[-1])
+        right = int(np.searchsorted(tau_nodes, target, side="right"))
+        left = right-1
+        if target == float(tau_nodes[left]):
+            return float(N_nodes[left])
+        return float(brentq(
+            lambda n_value: float(time_quadrature.sol(float(n_value))[0])-target,
+            float(N_nodes[left]),
+            float(N_nodes[right]),
+            xtol=5.0e-15,
+            rtol=4.0*np.finfo(float).eps,
+        ))
+
+    Q_tau_initial = -2.0*q0
+    Q_N_initial = Q_tau_initial/h0
+    N_start = float(N_nodes[0])
+    N_end = float(N_nodes[-1])
+    e_fold_step = float(background.get("max_step_N", MAX_STEP))
+    e_fold_solution = solve_ivp(
+        e_fold_rhs,
+        (N_start, N_end),
+        np.array([1.0, Q_N_initial], dtype=float),
+        method="DOP853",
+        rtol=RTOL/5.0,
+        atol=ATOL/5.0,
+        max_step=e_fold_step,
+        dense_output=True,
     )
-    if not sol.success or sol.y.shape[1] != len(sample_tau):
-        raise RuntimeError(f"Linear entropy validation failed: {sol.message}")
-    Q = sol.y[0]
-    x = np.exp(np.array([float(result.sol(float(t))[0]) for t in sample_tau]))
-    return Q * x / x0
+    if not e_fold_solution.success or e_fold_solution.sol is None:
+        raise RuntimeError(
+            f"Linear entropy e-fold integration failed: {e_fold_solution.message}"
+        )
+
+    prefix_mask = tau_samples <= tau_switch
+    cosmic_mask = ~prefix_mask
+    linear_Q = np.empty(tau_samples.size, dtype=float)
+    for index in np.flatnonzero(prefix_mask):
+        N_value = N_of_tau(float(tau_samples[index]))
+        linear_Q[index] = float(e_fold_solution.sol(N_value)[0])
+
+    if np.any(cosmic_mask):
+        if cosmic_result is None:
+            raise ArithmeticError(
+                "Linear entropy samples extend beyond the e-fold chart without a cosmic-time continuation."
+            )
+        switch_state = np.asarray(result.sol(tau_switch), dtype=float)
+        h_switch = float(switch_state[4])
+        if h_switch <= 0.0:
+            raise ArithmeticError(
+                f"Linear entropy chart switch must occur before H=0; got h={h_switch}."
+            )
+        Q_switch, Q_N_switch = map(float, e_fold_solution.sol(N_end))
+        Q_tau_switch = h_switch*Q_N_switch
+
+        def cosmic_rhs(tau_relative: float, Q: np.ndarray):
+            state = result.sol(tau_switch+float(tau_relative))
+            u, _theta, q, _p, h, _N, _torque = map(float, state)
+            x = math.exp(u)
+            mass = entropy_mass_over_Href2(x, q)
+            return [
+                float(Q[1]),
+                -3.0*h*float(Q[1])-mass*float(Q[0]),
+            ]
+
+        cosmic_sample_times = tau_samples[cosmic_mask]-tau_switch
+        cosmic_end = float(cosmic_sample_times[-1])
+        if cosmic_end <= 0.0:
+            raise ArithmeticError("Linear entropy cosmic-time continuation has no forward interval.")
+        cosmic_step = float(background.get("max_step_tau", COSMIC_MAX_STEP))
+        cosmic_solution = solve_ivp(
+            cosmic_rhs,
+            (0.0, cosmic_end),
+            np.array([Q_switch, Q_tau_switch], dtype=float),
+            method="DOP853",
+            rtol=RTOL/5.0,
+            atol=ATOL/5.0,
+            max_step=cosmic_step,
+            t_eval=cosmic_sample_times,
+        )
+        if (
+            not cosmic_solution.success
+            or cosmic_solution.y.shape[1] != cosmic_sample_times.size
+        ):
+            raise RuntimeError(
+                f"Linear entropy cosmic-time integration failed: {cosmic_solution.message}"
+            )
+        linear_Q[cosmic_mask] = cosmic_solution.y[0]
+
+    background_states = np.asarray(result.sol(tau_samples), dtype=float)
+    x_samples = np.exp(background_states[0])
+    return linear_Q*x_samples/x0
 
 
 def shard_groups(shard_index: int) -> set[tuple[int, int]]:
