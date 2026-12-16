@@ -48,7 +48,7 @@ def main() -> None:
         solver.ANGULAR_MOMENTUM_TOLERANCE,
     )
     results = []
-    step_pairs = ((5.0e-3, 5.0e-3), (2.5e-3, 2.5e-3))
+    step_pairs = ((5.0e-3, 1.0e3), (2.5e-3, 5.0e2))
     for max_step_N, max_step_tau in step_pairs:
         print(
             f"case33 starting: max_step_N={max_step_N:g}, "
@@ -88,15 +88,51 @@ def main() -> None:
                 f"Case33 changed {event_name}=0 event count between coarse and fine integrations."
             )
 
-    tau_common = min(float(coarse.t[-1]), float(fine.t[-1]))
-    sample_tau = np.linspace(0.0, tau_common, 401)
-    coarse_states = coarse.sol(sample_tau)
-    fine_states = fine.sol(sample_tau)
-    state_scale = np.maximum(1.0, np.max(np.abs(coarse_states), axis=1))
+    # Compare expansion at common N and the turnaround on the invariant H=0
+    # surface. Fixed-tau phase comparisons are ill-conditioned in the late
+    # free-rotor regime because tiny time-map shifts accumulate into phase.
+    coarse_efold = coarse_bundle["efold_result"]
+    fine_efold = fine_bundle["efold_result"]
+    N_common = min(float(coarse_efold.t[-1]), float(fine_efold.t[-1]))
+    N_sample = np.linspace(0.0, N_common, 401)
+    coarse_prefix = np.asarray(coarse_efold.sol(N_sample), dtype=float)
+    fine_prefix = np.asarray(fine_efold.sol(N_sample), dtype=float)
+    prefix_scale = np.maximum(1.0, np.max(np.abs(coarse_prefix), axis=1))
     state_error = float(np.max(
-        np.abs(coarse_states - fine_states) / state_scale[:, None]
+        np.abs(coarse_prefix-fine_prefix) / prefix_scale[:, None]
     ))
-    phase_error = float(np.max(np.abs(coarse_states[1] - fine_states[1])))
+    phase_error = float(np.max(np.abs(coarse_prefix[1]-fine_prefix[1])))
+
+    coarse_h_events = coarse.t_events[1]
+    fine_h_events = fine.t_events[1]
+    if len(coarse_h_events) != len(fine_h_events):
+        raise ArithmeticError("Case33 changed Hubble-zero event count between refinements.")
+    if len(coarse_h_events):
+        coarse_event_state = np.asarray(coarse.y_events[1][0], dtype=float)
+        fine_event_state = np.asarray(fine.y_events[1][0], dtype=float)
+        event_scale = np.maximum(1.0, np.abs(coarse_event_state))
+        state_error = max(
+            state_error,
+            float(np.max(np.abs(coarse_event_state-fine_event_state)/event_scale)),
+        )
+        phase_error = max(
+            phase_error,
+            abs(float(coarse_event_state[1]-fine_event_state[1])),
+        )
+    else:
+        tau_common = min(float(coarse.t[-1]), float(fine.t[-1]))
+        sample_tau = np.linspace(0.0, tau_common, 401)
+        coarse_states = coarse.sol(sample_tau)
+        fine_states = fine.sol(sample_tau)
+        state_scale = np.maximum(1.0, np.max(np.abs(coarse_states), axis=1))
+        state_error = max(
+            state_error,
+            float(np.max(np.abs(coarse_states-fine_states)/state_scale[:, None])),
+        )
+        phase_error = max(
+            phase_error,
+            float(np.max(np.abs(coarse_states[1]-fine_states[1]))),
+        )
 
     event_errors = []
     for event_index, event_name in ((0, "potential"), (1, "Hubble")):
