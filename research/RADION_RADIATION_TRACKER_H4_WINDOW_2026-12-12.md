@@ -23,61 +23,61 @@ the full FRW equations.
 
 Use
 
-\[
+$$
 \chi=\frac{M_4}{\sqrt6}\ln\Phi,
 \qquad
 x=Lm_\psi\Phi^{1/3}.
-\]
+$$
 
 Then
 
-\[
+$$
 \frac{d\ln x}{d(\chi/M_4)}=\sqrt{\frac23}.
-\]
+$$
 
 For one charged and four neutral periodic 5D Dirac fermions, with
 r = mu/m_psi, the potential at theta = pi is
 
-\[
+$$
 V(x)=\frac{3m_\psi^6L^2}{\pi^2}\frac{U_r(x,\pi)}{x^6},
-\]
+$$
 
 where
 
-\[
+$$
 U_r(x,\pi)=
 -2\zeta(5)+P(x,\pi)+4P(rx,0),
-\]
+$$
 
 and
 
-\[
+$$
 P(x,\theta)=
 \sum_{n=1}^{\infty}
 \frac{e^{-nx}}{n^5}
 \left(1+nx+\frac{n^2x^2}{3}\right)\cos(n\theta).
-\]
+$$
 
 This is the one-loop potential of Abe, Inami, Kawamura and Koyama
 for c1=1 and c2=4.
 
 Write W_r(x)=U_r(x,pi)/x^6. Define the local logarithmic slope
 
-\[
+$$
 \lambda_{\rm eff}(x)=
 -M_4\frac{V_\chi}{V}
 =-\sqrt{\frac23}\,x\frac{W_r'}{W_r}
-\]
+$$
 
 and the curvature diagnostic
 
-\[
+$$
 \Gamma_{\rm eff}(x)=
 \frac{VV_{\chi\chi}}{V_\chi^2}
 =
 \frac{W_r(x)[xW_r'(x)+x^2W_r''(x)]}
 {[xW_r'(x)]^2}.
-\]
+$$
 
 For an exact exponential potential, lambda is constant and Gamma=1.
 
@@ -85,17 +85,17 @@ For an exact exponential potential, lambda is constant and Gamma=1.
 
 For a canonical scalar with
 
-\[
+$$
 V(\chi)=V_0e^{-\lambda\chi/M_4}
-\]
+$$
 
 in a radiation-dominated background, the standard scaling solution
 exists for lambda squared > 4. It has
 
-\[
+$$
 w_\chi=\frac13,\qquad
 \Omega_\chi=\frac4{\lambda^2}.
-\]
+$$
 
 When lambda varies slowly, lambda_eff and Gamma_eff provide local
 diagnostics of how closely the potential resembles the exponential
@@ -105,20 +105,20 @@ the full dynamical system tracks.
 
 The corresponding local tracker relation is
 
-\[
+$$
 \frac{d\ln x}{dN}\simeq
 \frac{4\sqrt{2/3}}{\lambda_{\rm eff}(x)}.
-\]
+$$
 
 Therefore the estimated number of e-folds across a selected interval
 is
 
-\[
+$$
 \Delta N_{\rm quasi}=
 \int_{x_{\rm low}}^{x_{\rm high}}
 \frac{\lambda_{\rm eff}(x)}
 {4\sqrt{2/3}}\frac{dx}{x}.
-\]
+$$
 
 This is a quasi-tracker estimate, not the result of integrating the
 full two-field Einstein-scalar equations.
@@ -127,15 +127,15 @@ full two-field Einstein-scalar equations.
 
 The charged Wilson-line contribution has Fourier coefficients
 
-\[
+$$
 a_n(x)=
 \frac{e^{-nx}}{n^5}
 \left(1+nx+\frac{n^2x^2}{3}\right).
-\]
+$$
 
 The normalized angular profile obeys
 
-\[
+$$
 \sup_{\theta\in[0,\pi]}
 \left|
 \frac{F_x(\theta)}{F_x(\pi)}
@@ -143,13 +143,13 @@ The normalized angular profile obeys
 \right|
 \le
 B(x),
-\]
+$$
 
 where
 
-\[
+$$
 B(x)=\sum_{n=2}^{\infty}n^2\frac{a_n(x)}{a_1(x)}.
-\]
+$$
 
 The threshold B(x) <= 1e-3 occurs at approximately x=5.99616.
 This condition is independent of the neutral mass ratio r.
@@ -178,9 +178,9 @@ background-radiation ratio is about 0.185 to 0.208.
 
 The positive-potential zero occurs farther out:
 
-\[
+$$
 x_0\simeq\frac{2.27409}{r}.
-\]
+$$
 
 The scalar potential can therefore remain positive throughout the
 selected local tracker window.
@@ -190,11 +190,11 @@ selected local tracker window.
 The Wilson-line phase barrier relative to the full positive
 radion potential is
 
-\[
+$$
 \frac{\Delta V_\theta}{V(\theta=\pi)}
 =
 \frac{P(x,0)-P(x,\pi)}{U_r(x,\pi)}.
-\]
+$$
 
 Although the normalized angular shape becomes more accurately H4,
 the absolute phase-dependent contribution is exponentially

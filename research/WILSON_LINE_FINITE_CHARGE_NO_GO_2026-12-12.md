@@ -8,9 +8,9 @@ For a massless field on a five-dimensional spacetime with a
 periodic extra circle, the one-loop Wilson-line effective
 potential contains a term proportional to
 
-\[
+$$
 \operatorname{Re}\operatorname{Li}_5(e^{ir\theta}),
-\]
+$$
 
 where r is the integer U(1) charge after normalization by the
 minimal charge. Bosonic and fermionic contributions can have
@@ -18,11 +18,11 @@ opposite signs.
 
 Consider the most general finite sum in this class:
 
-\[
+$$
 V(\theta)=
 \sum_{r\in Q}c_r
 \operatorname{Re}\operatorname{Li}_5(e^{ir\theta}),
-\]
+$$
 
 where Q is a finite set of positive integers and c_r are
 arbitrary real coefficients. This deliberately allows more
@@ -35,24 +35,24 @@ the comparison.
 
 Using
 
-\[
+$$
 \operatorname{Re}\operatorname{Li}_5(e^{ir\theta})
 =\sum_{n=1}^{\infty}\frac{\cos(nr\theta)}{n^5},
-\]
+$$
 
 the coefficient of cos(k theta) is
 
-\[
+$$
 a_k=\frac{1}{k^5}
 \sum_{\substack{r\in Q\\r\mid k}}c_r r^5.
-\]
+$$
 
 The H4 invariant requires, up to an overall amplitude and a
 theta-independent additive constant,
 
-\[
+$$
 \sin^2(\theta/2)=\frac12-\frac12\cos\theta.
-\]
+$$
 
 Thus a nonzero first harmonic is required and every harmonic
 k >= 2 must vanish.
@@ -65,9 +65,9 @@ the first harmonic vanishes, so assume c_1 != 0.
 Choose a prime p > R. Since Q is finite, the only charge in Q
 that divides p is r = 1. Therefore
 
-\[
+$$
 a_p=\frac{c_1}{p^5}\ne0.
-\]
+$$
 
 This contradicts the requirement that all higher harmonics
 vanish.
@@ -89,9 +89,9 @@ harmonic k = 2,...,N while preserving a_1 = 1.
 It then selects a prime p > N. The remaining coefficient is
 exactly
 
-\[
+$$
 a_p=\frac{1}{p^5}.
-\]
+$$
 
 All calculations use Python rational arithmetic. The CSV stores
 the exact numerator and denominator of each constructed weight,

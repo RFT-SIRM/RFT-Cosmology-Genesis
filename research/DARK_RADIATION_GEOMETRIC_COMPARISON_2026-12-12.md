@@ -7,26 +7,26 @@
 For a fixed refinement level and angle, the current model uses a
 constant multiplier q_m:
 
-\[
+$$
 E_q^2(a)=
 \Omega_m a^{-3}
 +(\Omega_\nu+q_m\Omega_\gamma)a^{-4}
 +\Omega_\Lambda(q_m),
-\]
+$$
 
 where flatness and the fixed present-day Hubble parameter impose
 
-\[
+$$
 \Omega_\Lambda(q_m)
 =1-\Omega_m-\Omega_\nu-q_m\Omega_\gamma.
-\]
+$$
 
 Relative to q=1,
 
-\[
+$$
 \Delta E^2(a)
 =(q_m-1)\Omega_\gamma(a^{-4}-1).
-\]
+$$
 
 The constant term is required because the code preserves E(1)=1.
 
@@ -34,26 +34,26 @@ The constant term is required because the code preserves E(1)=1.
 
 A flat low-energy braneworld Friedmann equation can contain a term
 
-\[
+$$
 H^2=\ldots+\frac{C_{\rm bulk}}{a^4}
 +\frac{\Lambda_4}{3}.
-\]
+$$
 
 At the level of the homogeneous background, the Pass-1 difference
 can be represented by
 
-\[
+$$
 \frac{C_{\rm bulk}}{H_0^2}
 =(q_m-1)\Omega_\gamma
 =\epsilon I_m(\theta)\Omega_\gamma,
-\]
+$$
 
 together with
 
-\[
+$$
 \frac{\Delta\Lambda_4}{3H_0^2}
 =-\frac{C_{\rm bulk}}{H_0^2}.
-\]
+$$
 
 Thus the exact Pass-1 comparison is not a pure a^-4 term alone:
 it also requires the corresponding cosmological-constant shift.
@@ -65,15 +65,15 @@ The numerical identities are checked at z=0, z=10 and z=z_star by
 
 The exact H4 invariant is nonpositive:
 
-\[
+$$
 -\frac83\le I_m(\theta)\le0.
-\]
+$$
 
 Therefore, for epsilon > 0 and nonzero invariant,
 
-\[
+$$
 C_{\rm bulk}<0.
-\]
+$$
 
 In the standard flat Schwarzschild-AdS braneworld construction,
 the dark-radiation coefficient is associated with the bulk

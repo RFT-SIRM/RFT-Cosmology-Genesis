@@ -16,26 +16,26 @@ functional-form test of the simplest candidate.
 
 The exact H4 invariant is
 
-\[
+$$
 I_m(\theta)=
 -16\frac{3^{m-1}+1}{3^{m+1}+3}
 \sin^2\left(\frac{\theta}{2}\right).
-\]
+$$
 
 Define
 
-\[
+$$
 A_m=16\frac{3^{m-1}+1}{3^{m+1}+3}.
-\]
+$$
 
 Then
 
-\[
+$$
 I_m(\theta)=-A_m\sin^2(\theta/2),
 \qquad
 \frac{I_m(\theta)}{I_m(\pi)}
 =\sin^2(\theta/2).
-\]
+$$
 
 The normalized angular shape is independent of the refinement
 level m. The m-dependence occurs only in the amplitude A_m.
@@ -49,24 +49,24 @@ contains polylogarithms. For a massless charged contribution,
 the phase-dependent part is proportional, up to an overall
 statistics and normalization factor, to
 
-\[
+$$
 \operatorname{Re}\operatorname{Li}_5(e^{i\theta})
 =\sum_{n=1}^{\infty}\frac{\cos(n\theta)}{n^5}.
-\]
+$$
 
 Subtracting the value at theta=0 gives the nonnegative shape
 
-\[
+$$
 F_5(\theta)
 =\zeta(5)-\operatorname{Re}\operatorname{Li}_5(e^{i\theta})
 =\sum_{n=1}^{\infty}\frac{1-\cos(n\theta)}{n^5}.
-\]
+$$
 
 Normalize it by its value at theta=pi:
 
-\[
+$$
 W_5(\theta)=\frac{F_5(\theta)}{F_5(\pi)}.
-\]
+$$
 
 The normalization removes the overall one-loop coefficient and
 the radion-dependent amplitude. The remaining comparison is
@@ -76,42 +76,42 @@ purely angular.
 
 The relevant special values are
 
-\[
+$$
 F_5(\pi)=\frac{31}{16}\zeta(5),
-\]
+$$
 
 and
 
-\[
+$$
 F_5(\pi/2)=\frac{527}{512}\zeta(5).
-\]
+$$
 
 Therefore
 
-\[
+$$
 W_5(\pi/2)=\frac{17}{32},
 \qquad
 H_4(\pi/2)=\frac12.
-\]
+$$
 
 Thus
 
-\[
+$$
 W_5(\pi/2)-H_4(\pi/2)=\frac1{32}.
-\]
+$$
 
 The mismatch is exact, not a numerical fitting artifact.
 
 The Fourier structures also differ:
 
 - H4 has only the first cosine harmonic:
-  \[
+  $$
   \sin^2(\theta/2)=\frac12-\frac12\cos\theta.
-  \]
+  $$
 - The single-field Wilson-line potential contains all harmonics:
-  \[
+  $$
   \sum_{n=1}^{\infty}\frac{\cos(n\theta)}{n^5}.
-  \]
+  $$
 
 A theta-independent counterterm cannot remove the higher
 harmonics.

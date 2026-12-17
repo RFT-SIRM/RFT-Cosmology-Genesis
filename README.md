@@ -86,7 +86,7 @@ In particular, at θ = π/2,
 ```math
 I_\infty=-\frac{8}{9}.
 ```
-The H⁴ scalar formula, exact remainder, decomposition, and convergence are formalized in [CosmologyGenesis.lean](formalization/lean/CosmologyGenesis.lean). The Lean package also pins [Evgeny's Theorem](https://github.com/RFT-SIRM/Evgeny-Theorem) at commit `3d998040849946e256611524d5b4245c28235d3f` and imports its higher-moment recurrence proofs. The upstream graph/operator construction is reused rather than copied. The local H⁴ scalar proof remains separately stated; this PR does not claim a new operator-to-scalar bridge.
+The H⁴ scalar formula, exact remainder, decomposition, and convergence are formalized in [CosmologyGenesis.lean](formalization/lean/CosmologyGenesis.lean). The Lean package also pins [Evgeny's Theorem](https://github.com/RFT-SIRM/Evgeny-Theorem) at commit `3d998040849946e256611524d5b4245c28235d3f` and imports its higher-moment recurrence proofs. The upstream graph/operator construction is reused rather than copied. The local H⁴ scalar proof remains separately stated; no new operator-to-scalar bridge is claimed here.
 
 ### Pass-1 phenomenological coupling
 
@@ -114,6 +114,10 @@ Full formulas, normalization conventions, and proof boundaries are collected in 
 | H⁶/H⁸ diagnostics | [src/spectral_moments.py](src/spectral_moments.py) | Normalized finite-level formulas, limits, and remainders |
 | Lean spectral formalization | [CosmologyGenesis.lean](formalization/lean/CosmologyGenesis.lean), [HigherMoments.lean](formalization/lean/CosmologyGenesis/HigherMoments.lean), [SpectralScaling.lean](formalization/lean/CosmologyGenesis/SpectralScaling.lean) | H⁴ scalar invariant; normalized H⁶/H⁸/H¹⁰/H¹² limits |
 | Python regression suite | [tests/](tests/) | Invariant, spectral-moment, and reduced-background checks |
+
+### Radion / Wilson-line research status — 17 December 2026
+
+The latest source-free homogeneous study is recorded in the [Issue #11 closing report](research/ISSUE11_CLOSING_REPORT_2026-12-17.md). On the tested grid, 168 of 180 trajectories reach H = 0 and enter contraction; the 12 exactly symmetric trajectories remain expanding for the full eight-e-fold integration budget. The longest sampled interval within the report's radiation-like equation-of-state tolerance is below 0.003 e-folds. These are finite-time classical numerical results: they do not establish a radiation bath, a bounce, global stability, or a complete cosmological solution.
 
 The background calculator is not a full Boltzmann solver. It does not calculate recombination perturbations, diffusion damping, or the full TT/TE/EE spectra.
 
@@ -247,6 +251,8 @@ The Planck data package, likelihood configuration files, external virtual enviro
 | [EXACT_INVARIANT_REMAINDER_THEOREM.md](EXACT_INVARIANT_REMAINDER_THEOREM.md) | H⁴ scalar invariant, exact remainder, and Lean proof boundary |
 | [SPECTRAL_MOMENT_DOSSIER.md](SPECTRAL_MOMENT_DOSSIER.md) | H⁶/H⁸/H¹⁰ formulas, normalization, and cross-project proof boundaries |
 | [MODEL_SPEC.md](MODEL_SPEC.md) | Pass-1 assumptions and phenomenological definitions |
+| [PHYSICAL_MODEL_SPEC.md](PHYSICAL_MODEL_SPEC.md) | Physical derivation requirements and limits of the current Pass-1 ansatz |
+| [research/ISSUE11_CLOSING_REPORT_2026-12-17.md](research/ISSUE11_CLOSING_REPORT_2026-12-17.md) | Latest source-free radion/Wilson-line numerical result and its validity limits |
 | [RESULTS.md](RESULTS.md) | Reproducible software results and acoustic-scale baseline |
 | [RESEARCH_STATUS.md](RESEARCH_STATUS.md) | Established results, open questions, and evidence status |
 | [LIMITATIONS.md](LIMITATIONS.md) | Physical, numerical, and inferential limitations |

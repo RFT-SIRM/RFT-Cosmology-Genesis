@@ -21,37 +21,37 @@ mass mu = r m.
 
 The five-dimensional metric is
 
-\[
+$$
 d\hat s^2=
 \Phi^{-1/3}g_{\mu\nu}dx^\mu dx^\nu
 +\Phi^{2/3}dy^2.
-\]
+$$
 
 With the four-dimensional Einstein-Hilbert prefactor
 M4^2/2, the reduction gives the radion kinetic term
 
-\[
+$$
 -\frac{M_4^2}{12}(\partial\ln\Phi)^2.
-\]
+$$
 
 The canonical radion is therefore
 
-\[
+$$
 \chi=\frac{M_4}{\sqrt6}\ln\Phi.
-\]
+$$
 
 Since
 
-\[
+$$
 x=Lm\Phi^{1/3},
-\]
+$$
 
 one has
 
-\[
+$$
 \frac{d\ln x}{d(\chi/M_4)}
 =\sqrt{\frac23}.
-\]
+$$
 
 The normalization used in the preceding radion calculations is
 consistent with the standard Einstein-frame Kaluza-Klein reduction.
@@ -60,26 +60,26 @@ consistent with the standard Einstein-frame Kaluza-Klein reduction.
 
 Define
 
-\[
+$$
 P(x,\theta)=
 \sum_{n=1}^{\infty}
 \frac{e^{-nx}}{n^5}
 \left(1+nx+\frac{n^2x^2}{3}\right)\cos(n\theta).
-\]
+$$
 
 For one charged and four neutral 5D Dirac fermions,
 
-\[
+$$
 U_r(x,\theta)=
 -2\zeta(5)+P(x,\theta)+4P(rx,0).
-\]
+$$
 
 The four-dimensional potential is
 
-\[
+$$
 V(x,\theta)=
 \frac{3m^6L^2}{\pi^2x^6}U_r(x,\theta).
-\]
+$$
 
 We use theta = pi, where the Wilson-line potential is at its
 reflection-symmetric minimum. The positive-potential interval
@@ -90,69 +90,69 @@ U_r(x,pi).
 
 Use
 
-\[
+$$
 X=\frac{\dot\chi}{\sqrt6M_4H},
 \qquad
 Y=\frac{\sqrt V}{\sqrt3M_4H},
 \qquad
 u=\ln x,
 \qquad N=\ln a.
-\]
+$$
 
 The Friedmann constraint is
 
-\[
+$$
 \Omega_r=1-X^2-Y^2.
-\]
+$$
 
 Define
 
-\[
+$$
 \lambda(x)=-M_4\frac{V_\chi}{V}
 =-\sqrt{\frac23}\,x\frac{W'(x)}{W(x)},
 \qquad W(x)=\frac{U_r(x,\pi)}{x^6}.
-\]
+$$
 
 The evolution equations, with prime denoting d/dN, are
 
-\[
+$$
 X'=-3X+\sqrt{\frac32}\lambda Y^2
 +X(3X^2+2\Omega_r),
-\]
+$$
 
-\[
+$$
 Y'=Y\left[-\sqrt{\frac32}\lambda X
 +3X^2+2\Omega_r\right],
-\]
+$$
 
-\[
+$$
 \Omega_r'=\Omega_r(-4+6X^2+4\Omega_r),
-\]
+$$
 
-\[
+$$
 u'=2X.
-\]
+$$
 
 The total equation of state and radion equation of state are
 
-\[
+$$
 w_{\rm total}=X^2-Y^2+\frac{\Omega_r}{3},
-\]
+$$
 
-\[
+$$
 w_\chi=\frac{X^2-Y^2}{X^2+Y^2}.
-\]
+$$
 
 For a constant exponential slope, the exact radiation scaling
 fixed point is
 
-\[
+$$
 X_*=\frac{\sqrt{8/3}}{\lambda},
 \qquad
 Y_*=\frac{\sqrt{4/3}}{\lambda},
 \qquad
 \Omega_{\chi,*}=\frac4{\lambda^2}.
-\]
+$$
 
 It exists for lambda squared greater than four.
 
@@ -166,17 +166,17 @@ H4/tracker window.
 
 Parameters:
 
-\[
+$$
 M_4=2.435\cdot10^{18}\ {\rm GeV},
 \quad
 m=10^{10}\ {\rm GeV},
 \quad
 L=3\cdot10^{-17}\ {\rm GeV}^{-1},
-\]
+$$
 
-\[
+$$
 c_1=1,\quad c_2=4.
-\]
+$$
 
 The resulting e-fold counts are:
 
@@ -189,17 +189,17 @@ The resulting e-fold counts are:
 
 For r = 0.005, the directly integrated trajectory has
 
-\[
+$$
 0.16175\le\Omega_\chi\le0.17249,
-\]
+$$
 
-\[
+$$
 0.32963\le w_\chi\le0.35276,
-\]
+$$
 
-\[
+$$
 0.33272\le w_{\rm total}\le0.33648.
-\]
+$$
 
 The quasi-tracker estimate overstates the direct FRW duration by
 about 0.62% for r = 0.005. The discrepancy is below 1.9% for
@@ -210,22 +210,22 @@ all four tabulated mass ratios.
 The dimensionless Wilson-line barrier relative to the full
 radion potential is
 
-\[
+$$
 f_\theta(x)=
 \frac{P(x,0)-P(x,\pi)}{U_r(x,\pi)}.
-\]
+$$
 
 For r = 0.005, it falls from approximately
 
-\[
+$$
 f_\theta(x_{\rm lower})=4.6625\cdot10^{-2}
-\]
+$$
 
 to
 
-\[
+$$
 f_\theta(x_{\rm upper})=3.1735\cdot10^{-42}.
-\]
+$$
 
 Along the actual FRW trajectory, it crosses:
 
@@ -277,11 +277,11 @@ theory or the validity of the assumed thermal particle content.
 
 The canonical radion excursion is
 
-\[
+$$
 \Delta\chi/M_4
 =\sqrt{\frac32}\ln(x_{\rm upper}/x_{\rm lower})
 \simeq3.493
-\]
+$$
 
 for r = 0.005. This is a trans-Planckian field excursion and
 requires a UV-control argument.
@@ -290,19 +290,19 @@ requires a UV-control argument.
 
 The kinetic metric of the Wilson-line phase is
 
-\[
+$$
 f_\theta^2=
 \frac{\Phi^{-2/3}}{g_4'^2L^2}
 =\frac{m^2}{g_4'^2x^2}.
-\]
+$$
 
 The curvature at theta = pi defines
 
-\[
+$$
 \frac{m_\theta}{g_4'H}
 =
 \frac{x}{mH}\sqrt{V_{\theta\theta}}.
-\]
+$$
 
 For r = 0.005 this dimensionless coefficient falls from about
 9.25e7 at the beginning to about 1.26e-11 at the end. The

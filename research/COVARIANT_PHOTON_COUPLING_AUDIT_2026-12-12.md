@@ -6,35 +6,35 @@
 
 The Particle Data Group 2025 review gives
 
-\[
+$$
 T_{\gamma,0}=2.7255\pm0.0006\ {\rm K}
-\]
+$$
 
 at one standard deviation. For a Planckian photon bath,
 
-\[
+$$
 n_\gamma\propto T_\gamma^3,\qquad
 \rho_\gamma\propto T_\gamma^4.
-\]
+$$
 
 If the Pass-1 multiplier is interpreted as a physical photon-density
 multiplier at the present epoch, then
 
-\[
+$$
 q_m=\left(\frac{T_{\rm eff,0}}{T_{\gamma,0}}\right)^4.
-\]
+$$
 
 The exact H4 invariant has the sharp lower bound
 
-\[
+$$
 I_m(\theta)\geq-\frac83,
-\]
+$$
 
-attained at \(m=1,\theta=\pi\). In that case,
+attained at $m=1,\theta=\pi$. In that case,
 
-\[
+$$
 q_1(\pi)=1-\frac83\epsilon.
-\]
+$$
 
 The updated one-sigma interval is computed by
 `cmb_monopole_bound_2026-12-12.py`. This is a conditional normalization
@@ -44,29 +44,29 @@ consistency interval, not a model-independent likelihood limit on epsilon.
 
 The current Pass-1 background equation can be written as
 
-\[
+$$
 3M_{\rm Pl}^2H^2=
 \rho_b+\rho_c+\rho_\nu+q_m\rho_\gamma+\rho_\Lambda.
-\]
+$$
 
-For constant \(q_m\), define the effective residual source
+For constant $q_m$, define the effective residual source
 
-\[
+$$
 \rho_X=(q_m-1)\rho_\gamma,\qquad
 p_X=\frac13(q_m-1)\rho_\gamma.
-\]
+$$
 
 If the standard photon bath obeys
 
-\[
+$$
 \dot\rho_\gamma+4H\rho_\gamma=0,
-\]
+$$
 
 then
 
-\[
+$$
 \dot\rho_X+4H\rho_X=0.
-\]
+$$
 
 Thus the background correction is algebraically equivalent to a
 radiation-like source. This decomposition does not identify its
@@ -82,9 +82,9 @@ remains possible, but requires a covariant action and its field equations.
 If q becomes time-dependent while the reference photon bath remains
 separately conserved, then
 
-\[
+$$
 \dot\rho_X+4H\rho_X=\dot q\,\rho_\gamma.
-\]
+$$
 
 A dynamical realization must account for this source through another
 sector or through the geometric terms in the field equations. Total

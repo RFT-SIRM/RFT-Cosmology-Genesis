@@ -6,39 +6,39 @@
 
 Let SO(3) carry the bi-invariant metric normalized by
 
-\[
+$$
 -\Delta\chi_j=j(j+1)\chi_j,
 \qquad j=0,1,2,\ldots.
-\]
+$$
 
 The Peter-Weyl character expansion gives
 
-\[
+$$
 \operatorname{Tr}(e^{-t\Delta})
 =\sum_{j=0}^{\infty}(2j+1)^2e^{-tj(j+1)}.
-\]
+$$
 
 For the operator of left translation by U(theta),
 
-\[
+$$
 \operatorname{Tr}(L_{U(\theta)}e^{-t\Delta})
 =\sum_{j=0}^{\infty}
 (2j+1)\chi_j(U(\theta))e^{-tj(j+1)}.
-\]
+$$
 
 Their difference removes the trivial representation and is
 
-\[
+$$
 D_t(\theta)=
 \sum_{j=1}^{\infty}
 (2j+1)d_j(\theta)e^{-tj(j+1)},
-\]
+$$
 
 where
 
-\[
+$$
 d_j(\theta)=(2j+1)-\chi_j(U(\theta)).
-\]
+$$
 
 This identifies the heat-kernel defect as an identity-minus-twisted
 heat-trace difference on the compact group.
@@ -47,28 +47,28 @@ heat-trace difference on the compact group.
 
 Define the twisted spectral-zeta defect
 
-\[
+$$
 \mathcal Z_s(\theta)=
 \sum_{j=1}^{\infty}
 \frac{(2j+1)d_j(\theta)}{[j(j+1)]^s}.
-\]
+$$
 
 Using
 
-\[
+$$
 \int_0^\infty t^{s-1}e^{-\lambda t}\,dt
 =\Gamma(s)\lambda^{-s},
-\]
+$$
 
 one obtains
 
-\[
+$$
 \boxed{
 \mathcal Z_s(\theta)=
 \frac{1}{\Gamma(s)}
 \int_0^\infty t^{s-1}D_t(\theta)\,dt
 }
-\]
+$$
 
 for Re(s) > 3/2.
 
@@ -83,33 +83,33 @@ ordinary scalar spectral zeta function of SO(3).
 
 The character identity gives
 
-\[
+$$
 d_j(\theta)=
 4\sum_{w=1}^j\sin^2(w\theta/2)
 =
 2\sum_{w=1}^j(1-\cos(w\theta)).
-\]
+$$
 
 For Re(s) > 3/2, the order of summation can be exchanged:
 
-\[
+$$
 \mathcal Z_s(\theta)=
 \sum_{w=1}^{\infty}b_w(s)(1-\cos(w\theta)),
-\]
+$$
 
 where
 
-\[
+$$
 b_w(s)=
 2\sum_{j=w}^{\infty}
 \frac{2j+1}{[j(j+1)]^s}.
-\]
+$$
 
 Every coefficient is strictly positive:
 
-\[
+$$
 b_w(s)>0.
-\]
+$$
 
 Consequently, every Fourier harmonic survives for finite real
 s > 3/2. Thus the finite-s twisted spectral-zeta profile is not
@@ -128,77 +128,77 @@ as s tends to infinity.
 
 Since
 
-\[
+$$
 d_1(\theta)=4\sin^2(\theta/2),
-\]
+$$
 
 one obtains
 
-\[
+$$
 \lim_{s\to\infty}
 \frac{\mathcal Z_s(\theta)}{\mathcal Z_s(\pi)}
 =\sin^2(\theta/2).
-\]
+$$
 
 The first higher Fourier modes are exponentially suppressed
 relative to the first:
 
-\[
+$$
 \frac{b_2(s)}{b_1(s)}
 \sim\frac53\,3^{-s},
-\]
+$$
 
 and
 
-\[
+$$
 \frac{b_3(s)}{b_1(s)}
 =O(6^{-s}).
-\]
+$$
 
 ## 5. Uniform profile estimate
 
 For 0 <= theta <= pi,
 
-\[
+$$
 |\sin(w\theta/2)|
 \le w|\sin(\theta/2)|.
-\]
+$$
 
 Hence
 
-\[
+$$
 \frac{d_j(\theta)}{d_1(\theta)}
 \le
 \sum_{w=1}^jw^2
 =
 \frac{j(j+1)(2j+1)}6.
-\]
+$$
 
 Factor the first spectral contribution:
 
-\[
+$$
 \mathcal Z_s(\theta)
 =3d_1(\theta)2^{-s}(1+r_s(\theta)),
-\]
+$$
 
 where
 
-\[
+$$
 0\le r_s(\theta)\le B_s,
-\]
+$$
 
 and
 
-\[
+$$
 B_s=
 \sum_{j=2}^{\infty}
 \frac{(2j+1)^2j(j+1)}{18}
 \left(\frac{2}{j(j+1)}\right)^s.
-\]
+$$
 
 This series converges for s > 5/2. It follows that
 
-\[
+$$
 \boxed{
 \sup_{\theta\in[0,\pi]}
 \left|
@@ -207,13 +207,13 @@ This series converges for s > 5/2. It follows that
 \right|
 \le B_s.
 }
-\]
+$$
 
 The leading term is
 
-\[
+$$
 B_s=\frac{25}{3}3^{-s}+O(6^{-s}).
-\]
+$$
 
 The accompanying calculation bounds the tail after j = 100000
 by comparison with an explicit convergent power integral.
@@ -254,9 +254,9 @@ It is not yet a Casimir energy or a zeta-regularized determinant.
 For a static spatial manifold, the formal zero-point energy is
 instead associated with the analytically continued value
 
-\[
+$$
 E_{\rm Cas}=\frac12\zeta_\Delta(-1/2).
-\]
+$$
 
 A zeta determinant is associated with the derivative at zero.
 These statements require meromorphic continuation and a
