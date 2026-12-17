@@ -25,7 +25,7 @@ The Lean project pins and imports Evgeny-Theorem for the higher-moment recurrenc
 
 ## Radion / Wilson-line sector
 
-The homogeneous study of Issue #11 is summarised in [research/ISSUE11_CLOSING_REPORT_2026-12-17.md](research/ISSUE11_CLOSING_REPORT_2026-12-17.md). Without an external fluid, the tested initial data give no radiation-like phase: 168 of 180 trajectories turn into contraction and the 12 symmetric ones expand for 8 e-folds. These are finite-grid classical numerics.
+The source-free homogeneous study of Issue #11 is summarised in [research/ISSUE11_CLOSING_REPORT_2026-12-17.md](research/ISSUE11_CLOSING_REPORT_2026-12-17.md). No sustained radiation-like phase was found on the tested grid: 168 of 180 trajectories reach H = 0 and enter contraction, while the 12 exactly symmetric cases remain expanding for the full eight-e-fold integration budget. The longest sampled interval within the report's radiation-like equation-of-state tolerance is below 0.003 e-folds. These are finite-grid classical numerics; they do not establish a radiation bath, a bounce, global stability, or a complete cosmological solution.
 
 ## Not established
 

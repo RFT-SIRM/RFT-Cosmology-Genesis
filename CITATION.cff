@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-title: "RFT-Cosmology-Genesis"
+title: "RFT-Cosmology-Genesis: Exact Spectral Invariants and Exploratory Cosmological Models"
 message: "If you use this repository, please cite the repository and its associated mathematical source."
 type: software
 authors:
@@ -7,7 +7,7 @@ authors:
     given-names: "Evgeny"
     email: "evgeniyzaprudnov@gmail.com"
     affiliation: "RFT-SIRM"
-version: "0.1.0"
-date-released: 2026-09-27
+version: "0.2.0"
+date-released: 2026-12-17
 repository-code: "https://github.com/RFT-SIRM/RFT-Cosmology-Genesis"
 license: Apache-2.0

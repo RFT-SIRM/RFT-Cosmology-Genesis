@@ -41,7 +41,7 @@ I_m(\theta)-I_\infty(\theta)
 =-\frac{32}{9(3^m+1)}\sin^2\!\left(\frac{\theta}{2}\right).
 $$
 
-At $\theta=\pi/2$, this reduces to the special case already recorded above. A derivation is given in [Exact Invariant Remainder Theorem](EXACT_INVARIANT_REMAINDER_THEOREM.md). The finite-level remainder identity, equivalent decomposition, and convergence theorem are all in main and machine-checked in [CosmologyGenesis.lean](formalization/lean/CosmologyGenesis.lean). The source H⁴ matrix theorem is independently machine-checked in [Evgeny's Theorem](https://github.com/RFT-SIRM/Evgeny-Theorem/blob/main/formalization/EvgenyTheorem/TildeEntries.lean). The local Lean project formalizes the scalar invariant and does not import the upstream operator project.
+At $\theta=\pi/2$, this reduces to the special case already recorded above. A derivation is given in [Exact Invariant Remainder Theorem](EXACT_INVARIANT_REMAINDER_THEOREM.md). The finite-level remainder identity, equivalent decomposition, and convergence theorem are all in main and machine-checked in [CosmologyGenesis.lean](formalization/lean/CosmologyGenesis.lean). The source H⁴ matrix theorem is independently machine-checked in [Evgeny's Theorem](https://github.com/RFT-SIRM/Evgeny-Theorem/blob/main/formalization/EvgenyTheorem/TildeEntries.lean). The local H⁴ scalar definition and its remainder and convergence proofs are formalized here without importing the upstream H⁴ operator theorem. The Lake package separately pins Evgeny-Theorem as a dependency for the higher-moment recurrence imports in [HigherMoments.lean](formalization/lean/CosmologyGenesis/HigherMoments.lean).
 
 ## Higher spectral moments
 
@@ -86,6 +86,6 @@ Angular scale: $\theta_{s,m}=r_{s,m}/\chi_m$.
 
 - physical origin of $\epsilon$;
 - explanation of the observed CMB;
-- full TT/TE/EE spectrum or likelihood fit;
+- full TT/TE/EE spectrum or likelihood fit for the Pass-1 RFT coupling. The separate fixed-zero-CDM Planck/CAMB diagnostic in `research/PLANCK_CMB_CHECKPOINT_2026-11-13.md` is not a fit of this model or a constraint on ε;
 - experimental validation;
 - a physical coupling of H⁶, H⁸, or H¹⁰.
