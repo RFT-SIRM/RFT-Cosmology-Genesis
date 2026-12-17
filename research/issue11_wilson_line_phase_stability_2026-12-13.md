@@ -16,36 +16,36 @@ theory and are not a complete cosmological solution.
 
 The field-space metric used in the two-field analysis is
 
-\[
+$$
 ds^2=d\chi^2+f_\theta(\chi)^2d\theta^2,
-\]
+$$
 
 with
 
-\[
+$$
 f_\theta=(g'_4L)^{-1}\exp(-\beta\chi/M_4),
 \qquad
 \beta=\sqrt{2/3}.
-\]
+$$
 
 Its scalar curvature is
 
-\[
+$$
 R_{\rm field}=-\frac{4}{3M_4^2}.
-\]
+$$
 
 The covariant homogeneous equations used are
 
-\[
+$$
 \ddot\chi+3H\dot\chi+
 \frac{\beta}{M_4}f_\theta^2\dot\theta^2+V_\chi=0,
-\]
+$$
 
-\[
+$$
 \ddot\theta+
 \left(3H-\frac{2\beta}{M_4}\dot\chi\right)\dot\theta+
 \frac{V_\theta}{f_\theta^2}=0.
-\]
+$$
 
 The zero-mode Einstein-frame reduction is derived from the canonical
 five-dimensional Einstein-Hilbert and U(1) gauge kinetic terms in
@@ -57,12 +57,12 @@ outside this reduction.
 
 The entropy-mass diagnostic along the radial trajectory is
 
-\[
+$$
 m_s^2=
 \frac{V_{\theta\theta}}{f_\theta^2}
 -\frac{\beta V_\chi}{M_4}
 -\frac{\beta^2\dot\chi^2}{M_4^2}.
-\]
+$$
 
 This is a linear superhorizon diagnostic, not a complete coupled
 perturbation or Boltzmann calculation.
@@ -89,19 +89,19 @@ charged-sector evaluation gives a final barrier fraction of order
 
 The angular momentum
 
-\[
+$$
 J_\theta=a^3f_\theta^2\dot\theta
-\]
+$$
 
 is approximately conserved in the late regime.
 
 The corrected free-rotor prediction
 
-\[
+$$
 Z_{\rm free}(N)=
 Z_c e^{-3(N-N_c)}
 \frac{f_c}{f}\frac{H_c}{H}
-\]
+$$
 
 reproduces the selected numerical trajectories with maximum phase
 error no greater than approximately 6.1e-7 radians. The maximum
@@ -118,15 +118,15 @@ algebraic Friedmann reconstruction of H.
 
 All twelve reached the first radial potential zero at
 
-\[
+$$
 x=454.818014077669.
-\]
+$$
 
 The crossing occurred with positive H:
 
-\[
+$$
 H\simeq 1.698\times10^{-13}\ {\rm GeV}.
-\]
+$$
 
 The maximum Friedmann closure residual was approximately 2.22e-16,
 and the maximum Raychaudhuri residual was approximately 4.30e-16.
@@ -160,34 +160,34 @@ continued with the algebraic-Friedmann physical integrator to the first
 potential zero.
 
 The grid contains three gauge couplings,
-\(g'_4=10^{-8},\sqrt{10^{-15}},10^{-7}\), eight initial phase
+$g'_4=10^{-8},\sqrt{10^{-15}},10^{-7}$, eight initial phase
 offsets, and five initial angular-velocity ratios.
 
 All 120 trajectories reached the first zero with positive H.
 
 The circular resultant and corresponding circular spread are:
 
-| \(g'_4\) | Resultant | Circular spread |
+| $g'_4$ | Resultant | Circular spread |
 |---:|---:|---:|
-| \(10^{-8}\) | 0.0375252 | 2.56232 rad |
-| \(\sqrt{10^{-15}\!}\) | 0.139333 | 1.98539 rad |
-| \(10^{-7}\) | 0.156707 | 1.92529 rad |
+| $10^{-8}$ | 0.0375252 | 2.56232 rad |
+| $\sqrt{10^{-15}\!}$ | 0.139333 | 1.98539 rad |
+| $10^{-7}$ | 0.156707 | 1.92529 rad |
 
-The endpoint phases do not concentrate at \(\theta=\pi\) over this
+The endpoint phases do not concentrate at $\theta=\pi$ over this
 initial-condition grid. This is a finite-time statement up to the first
 potential zero, not a theorem excluding every possible later attractor.
 
 A separate reflection-symmetry audit found 63 paired/self-paired
 initial conditions. Maximum residuals were:
 
-- phase reflection: \(1.42\times10^{-12}\) rad;
-- \(Z\)-reflection: \(2.35\times10^{-17}\);
-- relative H mismatch: \(9.22\times10^{-15}\);
-- x mismatch: \(3.98\times10^{-13}\).
+- phase reflection: $1.42\times10^{-12}$ rad;
+- $Z$-reflection: $2.35\times10^{-17}$;
+- relative H mismatch: $9.22\times10^{-15}$;
+- x mismatch: $3.98\times10^{-13}$.
 
 The maximum Friedmann closure residual was
-\(3.34\times10^{-16}\), and the maximum Raychaudhuri residual was
-\(4.42\times10^{-16}\).
+$3.34\times10^{-16}$, and the maximum Raychaudhuri residual was
+$4.42\times10^{-16}$.
 
 Reproduction:
 - `research/radion_wilson_twofield_zero_crossing_basin_scan_2026-12-13.py`
@@ -198,48 +198,48 @@ Reproduction:
 
 ## Dynamical significance of the phase-dependent contribution
 
-For the selected \(r=0.005\) one-loop radion background, define the
+For the selected $r=0.005$ one-loop radion background, define the
 positive-potential phase-barrier fraction
 
-\[
+$$
 F_\theta(x)=
 \frac{\mathcal P(x,0)-\mathcal P(x,\pi)}
 {U_r(x,\pi)}.
-\]
+$$
 
 This is the relative phase-dependent charged-sector contribution. It is
-not the graph-theoretic normalized invariant \(I_m(\theta)\); the two
+not the graph-theoretic normalized invariant $I_m(\theta)$; the two
 quantities are not identified.
 
-The fraction starts at approximately \(4.6625\times10^{-2}\). It falls
-below \(10^{-2}\), \(10^{-3}\), and \(10^{-10}\) at approximately
+The fraction starts at approximately $4.6625\times10^{-2}$. It falls
+below $10^{-2}$, $10^{-3}$, and $10^{-10}$ at approximately
 
-\[
+$$
 (N,x)=(0.425,8.00),\quad
 (0.872,10.84),\quad
 (2.335,28.78),
-\]
+$$
 
 respectively. By the end of the positive-potential FRW interval,
-\(N=4.26995\), it is approximately \(3.17\times10^{-42}\).
+$N=4.26995$, it is approximately $3.17\times10^{-42}$.
 
-The sampled transverse profile also gives \(m_\theta/H<1\) from the
-initial point for \(g'_4=10^{-12},10^{-10},10^{-8}\). For
-\(g'_4=10^{-7}\) and \(10^{-6}\), the crossing occurs at approximately
-\(N=1.179\) and \(N=1.736\), respectively. At the end of the interval,
-\(m_\theta/H\) lies between approximately \(1.26\times10^{-23}\) and
-\(1.26\times10^{-17}\) over the five tested couplings.
+The sampled transverse profile also gives $m_\theta/H<1$ from the
+initial point for $g'_4=10^{-12},10^{-10},10^{-8}$. For
+$g'_4=10^{-7}$ and $10^{-6}$, the crossing occurs at approximately
+$N=1.179$ and $N=1.736$, respectively. At the end of the interval,
+$m_\theta/H$ lies between approximately $1.26\times10^{-23}$ and
+$1.26\times10^{-17}$ over the five tested couplings.
 
 Thus the phase-dependent Wilson-line contribution can be non-negligible
 at the beginning of this selected trajectory, but it does not remain
 dynamically significant over its later positive-potential evolution.
 The conclusion is restricted to the stated one-loop field content,
-\(r=0.005\), and prescribed-radiation background.
+$r=0.005$, and prescribed-radiation background.
 
-The fraction \(F_\theta\) is defined only while \(U_r(x,\pi)>0\).
+The fraction $F_\theta$ is defined only while $U_r(x,\pi)>0$.
 It is not extrapolated through the first potential zero, where its
 denominator vanishes. The absolute phase-dependent harmonics are
-exponentially suppressed with increasing \(x\).
+exponentially suppressed with increasing $x$.
 
 Reproduction:
 - `research/radion_wilson_h4_dynamical_significance_audit_2026-12-13.py`
@@ -249,37 +249,37 @@ Reproduction:
 ## Cosmic-time continuation: convergence and constraint audit
 
 Four cosmic-time integrations were performed for the same initial
-condition, \(g'_4=10^{-8}\), zero initial phase displacement, and
+condition, $g'_4=10^{-8}$, zero initial phase displacement, and
 zero initial angular speed. The independent-H formulation integrates
 the Hubble variable rather than reconstructing it algebraically.
 
-| Run | rtol | atol | max step | \(\tau(V=0)\) | Friedmann residual before \(V=0\) | Maximum residual |
+| Run | rtol | atol | max step | $\tau(V=0)$ | Friedmann residual before $V=0$ | Maximum residual |
 |---|---:|---:|---:|---:|---:|---:|
 | baseline | 2e-10 | 2e-12 | 1000 | 337484.729415 | 0.551485 | 1.01161 |
 | tight_atol | 2e-10 | 2e-18 | 1000 | 334628.294793 | 0.51397 | 1.01287 |
 | tight_rtol_atol | 2e-12 | 2e-18 | 1000 | 311679.427064 | 0.0107553 | 1.27384 |
 | refined_step | 2e-12 | 2e-18 | 250 | 311679.427052 | 0.0107553 | 1.27384 |
 
-No \(H=0\) event was detected in any run. The two tight-tolerance
+No $H=0$ event was detected in any run. The two tight-tolerance
 integrations agree on the first-zero time to the displayed precision,
 but the Friedmann residual still reaches approximately
-\(1.27\) over the full integration and approximately
-\(1.08\times10^{-2}\) before the first potential zero.
+$1.27$ over the full integration and approximately
+$1.08\times10^{-2}$ before the first potential zero.
 
 The relative residual of the differentiated Friedmann identity
-remains below approximately \(8.1\times10^{-15}\). This local
+remains below approximately $8.1\times10^{-15}$. This local
 identity check does not prevent accumulated drift of the Friedmann
 constraint itself.
 
 The tight-tolerance cosmic-time run gives
-\(H(V=0)\approx1.70322\times10^{-13}\,\mathrm{GeV}\).
+$H(V=0)\approx1.70322\times10^{-13}\,\mathrm{GeV}$.
 The algebraic-Friedmann integration gives approximately
-\(1.69679\times10^{-13}\,\mathrm{GeV}\) for the same initial
-condition. The difference is about \(0.38\%\).
+$1.69679\times10^{-13}\,\mathrm{GeV}$ for the same initial
+condition. The difference is about $0.38\%$.
 
 **Conclusion:** the independent-H cosmic-time integration fails
 the Friedmann-constraint convergence test. Its failure to detect
-an \(H=0\) event is not evidence that a physical turnaround is absent.
+an $H=0$ event is not evidence that a physical turnaround is absent.
 No conclusion about post-zero expansion or contraction is drawn.
 
 Reproduction:
@@ -368,27 +368,27 @@ at every right-hand-side evaluation and evolves the signed Hubble variable
 through zero.
 
 The scan covers 120 trajectories: three values of the one-loop coupling
-(\(g'_4=10^{-8},\sqrt{10^{-15}},10^{-7}\)), eight initial phase offsets
+($g'_4=10^{-8},\sqrt{10^{-15}},10^{-7}$), eight initial phase offsets
 and five initial angular-velocity ratios.
 
-All 120 trajectories reached \(H=0\) with positive radiation density.
-All continued into the contracting branch until the \(h=-0.1\) cutoff.
+All 120 trajectories reached $H=0$ with positive radiation density.
+All continued into the contracting branch until the $h=-0.1$ cutoff.
 There were zero exceptions and zero incomplete rows.
 
 At the turnaround, the results by coupling were:
 
-| \(g'_4\) | \(\tau(H=0)\) | \(N(H=0)\) | \(x(H=0)\) | \(V(H=0)\) [GeV⁴] |
+| $g'_4$ | $\tau(H=0)$ | $N(H=0)$ | $x(H=0)$ | $V(H=0)$ [GeV⁴] |
 |---|---:|---:|---:|---:|
-| \(10^{-8}\) | 5396738.904–5396840.255 | 7.83987044–7.83989379 | 510.624413–510.655081 | \(-4.31637405\cdot10^9\) to \(-4.31566321\cdot10^9\) |
-| \(\sqrt{10^{-15}}\) | 5396722.615–5396882.896 | 7.83986745–7.83990324 | 510.621702–510.655719 | \(-4.31638883\cdot10^9\) to \(-4.31560032\cdot10^9\) |
-| \(10^{-7}\) | 5396732.428–5396860.613 | 7.83986941–7.83989805 | 510.623641–510.655081 | \(-4.31637405\cdot10^9\) to \(-4.31564529\cdot10^9\) |
+| $10^{-8}$ | 5396738.904–5396840.255 | 7.83987044–7.83989379 | 510.624413–510.655081 | $-4.31637405\cdot10^9$ to $-4.31566321\cdot10^9$ |
+| $\sqrt{10^{-15}}$ | 5396722.615–5396882.896 | 7.83986745–7.83990324 | 510.621702–510.655719 | $-4.31638883\cdot10^9$ to $-4.31560032\cdot10^9$ |
+| $10^{-7}$ | 5396732.428–5396860.613 | 7.83986941–7.83989805 | 510.623641–510.655081 | $-4.31637405\cdot10^9$ to $-4.31564529\cdot10^9$ |
 
 The maximum algebraic Friedmann residual over the scan was
-\(4.85722573273506\times10^{-17}\). The maximum relative radiation
-continuity residual was \(7.127567028514687\times10^{-16}\).
+$4.85722573273506\times10^{-17}$. The maximum relative radiation
+continuity residual was $7.127567028514687\times10^{-16}$.
 
 Thus, within this finite 120-trajectory grid and the stated constraint-reduced
-model, the expanding solution reaches a regular \(H=0\) turnaround with
+model, the expanding solution reaches a regular $H=0$ turnaround with
 positive radiation and proceeds into contraction. This is a numerical
 parameter-grid result, not a proof of global stability, an asymptotic
 attractor, or a complete cosmological model.
