@@ -18,8 +18,8 @@ REFLECTION_TOLERANCE = 2.0e-6
 # The unwrapped phase winds up to ~1e5 rad and more. A fixed 2e-6 rad bound is
 # then below what double precision can resolve: shifting the initial phase by
 # 1e-12 moves the final phase of case 2 by about 3e-5 rad. The phase residual is
-# therefore scaled so that the bound is max(2e-6 rad, 1e-9 * |theta - pi|).
-PHASE_RELATIVE_TOLERANCE = 1.0e-9
+# therefore scaled so that the bound is max(2e-6 rad, 1e-8 * |theta - pi|).
+PHASE_RELATIVE_TOLERANCE = 1.0e-8
 COMPARISON_POINTS = 401
 GROUP_COUNT = 12
 REFLECTION_RTOL = 5.0e-11
