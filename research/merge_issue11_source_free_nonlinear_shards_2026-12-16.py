@@ -157,23 +157,91 @@ def main(cases_dir: Path, reflection_dir: Path) -> None:
     reflection_files = list(reflection_dir.glob("reflection_pair_*.csv"))
     if len(reflection_files) != 96:
         raise ArithmeticError(f"Expected 96 dense-output reflection artifacts; got {len(reflection_files)}.")
-    reflection_max = {"u":0.0,"theta_sum":0.0,"q":0.0,"p_sum":0.0,"h":0.0,"N":0.0}
+    reflection_max: dict[str, float] = {}
+    required_reflection_components = {
+        f"expanding_{key}"
+        for key in ("u", "theta_sum", "q", "p_sum", "h", "N")
+    } | {
+        f"cosmic_{key}"
+        for key in ("u", "theta_sum", "q", "p_sum", "h", "N")
+    } | {
+        "expanding_cosmic_time_relative",
+        "switch_measure_relative_difference",
+        "switch_time_relative_difference",
+    }
+
     reflection_orbits = 0
-    for pair_index,(left_id,right_id) in enumerate(expected_reflection_pairs):
+    for pair_index, (left_id, right_id) in enumerate(expected_reflection_pairs):
         path = reflection_dir / f"reflection_pair_{pair_index}.csv"
-        _header,rows = read_csv(path)
-        if len(rows)!=1:
+        _header, rows = read_csv(path)
+        if len(rows) != 1:
             raise ArithmeticError(f"{path} must contain exactly one row.")
-        row=rows[0]
-        if int(number(row,"pair_index"))!=pair_index or int(number(row,"case_id_left"))!=left_id or int(number(row,"case_id_right"))!=right_id:
-            raise ArithmeticError(f"Wrong orbit identity in {path}; expected {left_id}/{right_id}.")
-        for key in reflection_max:
-            reflection_max[key]=max(reflection_max[key],number(row,f"reflection_{key}_residual"))
-        reflection_orbits+=1
-    reflection_residual=max(reflection_max.values())
-    if reflection_residual>REFLECTION_TOLERANCE:
-        detail=", ".join(f"{key}={value:.3e}" for key,value in reflection_max.items())
-        raise ArithmeticError(f"Dense-output reflection audit failed: {detail}; limit={REFLECTION_TOLERANCE:.3e}.")
+        row = rows[0]
+        if (
+            int(number(row, "pair_index")) != pair_index
+            or int(number(row, "case_id_left")) != left_id
+            or int(number(row, "case_id_right")) != right_id
+        ):
+            raise ArithmeticError(
+                f"Wrong orbit identity in {path}; expected {left_id}/{right_id}."
+            )
+
+        present_components = set()
+        for field in row:
+            if (
+                field.startswith("reflection_")
+                and field.endswith("_residual")
+                and field != "reflection_max_residual"
+            ):
+                component = field[len("reflection_"):-len("_residual")]
+                value = number(row, field)
+                present_components.add(component)
+                reflection_max[component] = max(
+                    reflection_max.get(component, 0.0), value
+                )
+
+        missing = required_reflection_components - present_components
+        if missing:
+            raise ArithmeticError(
+                f"Reflection artifact {path} is missing required diagnostics: "
+                + ", ".join(sorted(missing))
+            )
+
+        reported_max = number(row, "reflection_max_residual")
+        computed_max = max(
+            number(row, field)
+            for field in row
+            if (
+                field.startswith("reflection_")
+                and field.endswith("_residual")
+                and field != "reflection_max_residual"
+            )
+        )
+        if abs(reported_max - computed_max) > 5e-12 * max(1.0, computed_max):
+            raise ArithmeticError(
+                f"Reflection maximum is inconsistent in {path}: "
+                f"reported={reported_max:.3e}, computed={computed_max:.3e}."
+            )
+        if reported_max > REFLECTION_TOLERANCE:
+            raise ArithmeticError(
+                f"Reflection pair {left_id}/{right_id} failed: "
+                f"{reported_max:.3e} > {REFLECTION_TOLERANCE:.3e}."
+            )
+        reflection_orbits += 1
+
+    if reflection_orbits != 96:
+        raise ArithmeticError(
+            f"Expected 96 validated reflection orbits; got {reflection_orbits}."
+        )
+    reflection_residual = max(reflection_max.values())
+    if reflection_residual > REFLECTION_TOLERANCE:
+        details = ", ".join(
+            f"{key}={value:.3e}" for key, value in sorted(reflection_max.items())
+        )
+        raise ArithmeticError(
+            f"Dense-output reflection audit failed: {details}; "
+            f"limit={REFLECTION_TOLERANCE:.3e}."
+        )
 
     primary_rows.sort(key=lambda row: int(number(row, "case_index")))
     linear_rows.sort(key=lambda row: int(number(row, "case_index")))

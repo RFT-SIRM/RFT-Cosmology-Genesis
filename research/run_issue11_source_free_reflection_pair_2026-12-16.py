@@ -18,6 +18,7 @@ REFLECTION_TOLERANCE = 2.0e-6
 COMPARISON_POINTS = 401
 GROUP_COUNT = 12
 REFLECTION_RTOL = 5.0e-11
+REFLECTION_COSMIC_RTOL = 5.0e-13
 DEFAULT_MAX_STEP_N = 2.5e-3
 DEFAULT_MAX_STEP_TAU = 100.0
 
@@ -324,7 +325,7 @@ def run_pair(
         (0.0, float(solver.TAU_MAX)),
         cosmic_y0,
         method="DOP853",
-        rtol=REFLECTION_RTOL,
+        rtol=REFLECTION_COSMIC_RTOL,
         atol=np.concatenate((cosmic_atol_one, cosmic_atol_one)),
         max_step=max_step_tau,
         dense_output=True,
@@ -424,6 +425,8 @@ def run_pair(
         "e_fold_solver_steps": len(efold_solution.t),
         "time_quadrature_steps": len(tau_solution.t),
         "cosmic_solver_steps": len(cosmic_solution.t),
+        "reflection_e_fold_rtol": REFLECTION_RTOL,
+        "reflection_cosmic_rtol": REFLECTION_COSMIC_RTOL,
         "H0_event_count": len(h0_events),
         "Hminus01_event_count": len(hminus_events),
         "expanding_phase_max_residual": phase_expanding,
