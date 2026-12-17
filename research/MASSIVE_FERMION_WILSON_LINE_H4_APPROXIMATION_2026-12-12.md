@@ -11,13 +11,13 @@ variable in the convention of Abe et al.
 
 The dimensionless mass-radius parameter is
 
-\[
+$$
 x=Lm\phi^{1/3}.
-\]
+$$
 
 For the massive one-loop contribution, Abe et al. derive
 
-\[
+$$
 V^{\rm eff}(m,\theta)
 =-\frac{3}{4\pi^2\phi^2L^4}
 \operatorname{Re}\left[
@@ -25,7 +25,7 @@ V^{\rm eff}(m,\theta)
 +x\operatorname{Li}_4(e^{-x+i\theta})
 +\frac{x^2}{3}\operatorname{Li}_3(e^{-x+i\theta})
 \right].
-\]
+$$
 
 The formula follows from the shifted KK spectrum and the
 Euclidean momentum integral. Their field-counting convention
@@ -36,25 +36,25 @@ the complex scalar contribution.
 For one unit-charge 5D Dirac fermion, subtracting the value at
 theta = 0 gives
 
-\[
+$$
 \Delta V_\psi(\theta)
 =-\frac{3}{\pi^2\phi^2L^4}F_x(\theta),
-\]
+$$
 
 where
 
-\[
+$$
 F_x(\theta)=\sum_{n=1}^{\infty}
 a_n(x)(1-\cos(n\theta)),
-\]
+$$
 
 and
 
-\[
+$$
 a_n(x)=
 \frac{e^{-nx}}{n^5}
 \left(1+nx+\frac{n^2x^2}{3}\right).
-\]
+$$
 
 The sign is negative, matching the sign of the H4 correction
 for positive epsilon.
@@ -63,29 +63,29 @@ for positive epsilon.
 
 The exact H4 invariant can be written as
 
-\[
+$$
 I_m(\theta)=-A_m\sin^2(\theta/2),
-\]
+$$
 
 with
 
-\[
+$$
 A_m=16\frac{3^{m-1}+1}{3^{m+1}+3}.
-\]
+$$
 
 The normalized massive Wilson-line profile is
 
-\[
+$$
 H_x(\theta)=\frac{F_x(\theta)}{F_x(\pi)}.
-\]
+$$
 
 For x > 0, all coefficients a_n(x) are positive. The first
 winding dominates as x increases, so
 
-\[
+$$
 \lim_{x\to\infty}H_x(\theta)
 =\sin^2(\theta/2)
-\]
+$$
 
 uniformly on [0, pi].
 
@@ -97,51 +97,51 @@ harmonics.
 
 Write
 
-\[
+$$
 F_x(\theta)=a_1(x)(1-\cos\theta)
 \left[1+r_x(\theta)\right],
-\]
+$$
 
 where
 
-\[
+$$
 r_x(\theta)=
 \sum_{n=2}^{\infty}
 \frac{a_n(x)}{a_1(x)}
 \frac{1-\cos(n\theta)}{1-\cos\theta}.
-\]
+$$
 
 The elementary inequality
 
-\[
+$$
 |\sin(nu)|\le n|\sin u|
-\]
+$$
 
 implies
 
-\[
+$$
 0\le r_x(\theta)\le
 B(x),
 \qquad
 B(x)=\sum_{n=2}^{\infty}
 n^2\frac{a_n(x)}{a_1(x)}.
-\]
+$$
 
 Since the value at theta = pi also has a nonnegative correction,
 
-\[
+$$
 \boxed{
 \sup_{\theta\in[0,\pi]}
 \left|H_x(\theta)-\sin^2(\theta/2)\right|
 \le B(x).
 }
-\]
+$$
 
 For x large, the leading term is
 
-\[
+$$
 B(x)\sim\frac12e^{-x}.
-\]
+$$
 
 Thus the normalized H4 approximation improves exponentially
 with the mass-radius parameter.
@@ -168,9 +168,9 @@ Representative values:
 
 The first winding coefficient is
 
-\[
+$$
 a_1(x)=e^{-x}(1+x+x^2/3).
-\]
+$$
 
 It decreases as x grows. The shape becomes more accurate while
 the absolute one-loop amplitude is suppressed. The CSV records
@@ -182,19 +182,19 @@ amplitude generation.
 If N_D identical 5D Dirac fermions contribute, the phase
 difference at theta = pi has magnitude
 
-\[
+$$
 |\Delta V_\psi(\pi)|
 =
 \frac{3N_D}{\pi^2\phi^2L^4}F_x(\pi).
-\]
+$$
 
 A provisional amplitude match to the H4 target would require
 
-\[
+$$
 \frac{3N_D}{\pi^2\phi^2L^4}F_x(\pi)
 =
 \epsilon A_m\rho_{\gamma,0}.
-\]
+$$
 
 This equation is a necessary normalization condition, not a
 prediction. A physical model must determine L, phi, the fermion
@@ -209,9 +209,9 @@ At fixed radion and fixed Wilson-line phase, the one-loop
 potential is a four-dimensional vacuum potential. Its stress
 tensor has
 
-\[
+$$
 p=-\rho,
-\]
+$$
 
 not the radiation equation of state p = rho/3.
 

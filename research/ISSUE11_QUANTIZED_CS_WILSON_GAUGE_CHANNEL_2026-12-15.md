@@ -8,15 +8,15 @@
 The existing model already contains a five-dimensional Abelian gauge field whose fifth component defines the Wilson-line phase. A five-dimensional Abelian Chern–Simons interaction is the minimal local bulk operator that reduces to a four-dimensional phase–F F-dual coupling without inserting a freely adjustable continuous axion-photon coefficient.
 
 The five-dimensional connection is normalized so a unit-charge field has D = d + i A, and
-\[
+$$
 \theta=\oint_{S^1} A_5\,dy,\qquad \mathcal W=e^{i\theta}.
-\]
+$$
 The added parity-odd term is
-\[
+$$
 S_{\rm CS}=\frac{k_{\rm eff}}{24\pi^2}
 \int_{M_4\times S^1} A\wedge F\wedge F,
 \qquad F=dA.
-\]
+$$
 The Maxwell term remains the one used by the repository. The calculation uses the smallest non-zero integer effective level, k_eff = 1, as a benchmark.
 
 **Important UV qualification.** The original main action does not specify this Chern–Simons term or its regulator. The existing charged five-dimensional Dirac fermion also makes the parity anomaly relevant: the regulated determinant and its local counterterm determine the effective level. The integer k_eff = 1 is therefore an explicit regulator/counterterm choice for this test, not a unique prediction of the low-energy model. An allowed integer counterterm can shift the level, including to zero. The normalization stated here assumes a spin compactification with the relevant gravitational characteristic contribution controlled; other global bundle/spacetime data must be treated in a full UV completion.
@@ -24,81 +24,81 @@ The Maxwell term remains the one used by the repository. The calculation uses th
 ## 2. Reduction and fixed four-dimensional coupling
 
 For zero modes, write
-\[
+$$
 A=A_\mu dx^\mu+\frac{\theta(x)}{L}dy,
 \qquad F=F_4+d\left(\frac{\theta}{L}\right)\wedge dy.
-\]
+$$
 After integrating over the circle and dropping a four-dimensional boundary term, the mixed pieces combine as
-\[
+$$
 \int_{S^1}A\wedge F\wedge F
 =3\int_{M_4}\theta\,F\wedge F.
-\]
+$$
 Thus
-\[
+$$
 S_{\rm CS,4}=\frac{k_{\rm eff}}{8\pi^2}
 \int_{M_4}\theta F\wedge F
 =\frac{k_{\rm eff}}{16\pi^2}
 \int d^4x\sqrt{-g}\,
 \theta F_{\mu\nu}\widetilde F^{\mu\nu}.
-\]
+$$
 
 The existing Einstein-frame zero-mode Maxwell term has
-\[
+$$
 \mathcal L_{\rm Maxwell}
 =-\frac{\Phi^{1/3}}{4g_4'^2}F_{\mu\nu}F^{\mu\nu}.
-\]
+$$
 With canonical photon field strength F_c = Phi^(1/6) F / g4', the reduced parity-odd interaction is
-\[
+$$
 \mathcal L_{\rm CS,4}
 =-\frac{g_{\theta\gamma}}{4}
 \theta F_{c\,\mu\nu}\widetilde F_c^{\mu\nu},
 \qquad
 \boxed{g_{\theta\gamma}
 =\frac{k_{\rm eff}g_4'^2}{4\pi^2\Phi^{1/3}}}.
-\]
+$$
 Its coefficient is fixed by the integer level, gauge coupling and radion; it is not independently fitted.
 
 The two-field metric already used in the repository is
-\[
+$$
 ds_{\rm fs}^2=d\chi^2+f_\theta(\chi)^2d\theta^2,
 \qquad
 f_\theta=\frac{M_\psi}{g_4'x},
 \qquad
 x=LM_\psi\Phi^{1/3}.
-\]
+$$
 With Z_theta = dot(theta) f_theta / (sqrt(6) M4 H),
-\[
+$$
 \theta_N=\frac{d\theta}{dN}
 =\frac{\sqrt6M_4Z_\theta}{f_\theta},
 \qquad
 \xi=\frac{g_{\theta\gamma}\dot\theta}{2H}
 =\frac12g_{\theta\gamma}\theta_N.
-\]
+$$
 
 ## 3. Gauge-mode equation, including the radion pump
 
 The Maxwell normalization is time-dependent. Setting I^2 = Phi^(1/3) and v_lambda = I A_lambda, the helicity modes obey
-\[
+$$
 v_\lambda''+
 \left[
 k^2-\frac{I''}{I}
 -\lambda k g_{\theta\gamma}\theta'
 \right]v_\lambda=0,
 \qquad \lambda=\pm1.
-\]
+$$
 The dimensionless radion pump is
-\[
+$$
 P_I\equiv\frac{I''}{I(aH)^2}
 =X_N+X^2+(1-\epsilon_H)X,
 \qquad
 X=\frac{\dot\chi}{\sqrt6M_4H}.
-\]
+$$
 For K = k/(aH),
-\[
+$$
 \frac{\omega_\lambda^2}{k^2}
 =1-\frac{P_I}{K^2}
 -\lambda\frac{g_{\theta\gamma}\theta_N}{K}.
-\]
+$$
 A tachyonic helicity band requires K < |g_theta_gamma theta_N| = 2|xi|. The numerical script includes both the radion pump and the Chern–Simons term; the zero-CS comparison retains the same radion pump.
 
 ## 4. Conservative bound from the existing 120-trajectory scan
