@@ -1,4 +1,4 @@
-"""Audit reflection symmetry at matched e-fold coordinates and invariant events."""
+"""Audit reflection symmetry on the monotone signed-Hubble coordinate h."""
 from __future__ import annotations
 import argparse, csv, importlib.util, math, sys
 from pathlib import Path
@@ -9,12 +9,12 @@ from scipy.optimize import brentq
 ROOT=Path(__file__).resolve().parents[1]
 RUNNER=ROOT/"research/run_issue11_source_free_nonlinear_case_2026-12-16.py"
 REFLECTION_TOLERANCE=2.0e-6
-COMPARISON_POINTS=301
+COMPARISON_POINTS=401
 GROUP_COUNT=12
 REFLECTION_RTOL=5.0e-11
 DEFAULT_MAX_STEP_N=2.5e-3
 DEFAULT_MAX_STEP_TAU=100.0
-N_MATCH_TOLERANCE=2.0e-12
+H_MATCH_TOLERANCE=2.0e-12
 
 def load_runner():
     spec=importlib.util.spec_from_file_location("issue11_case_runner",RUNNER)
@@ -42,12 +42,61 @@ def save_row(path:Path,row:dict[str,Any]):
         w.writeheader()
         w.writerow(row)
 
-def reflected_residuals(A,B):
-    # Match the physical state variables used by the original PR #23 audit.
-    # The accumulated torque is an auxiliary integral and is not a state-space
-    # reflection criterion; its absolute scale can be large without a physical
-    # mismatch in (u, theta, q, p, h, N).
-    return {
+def h_from_efold(bundle,system,N):
+    state=np.asarray(bundle["efold_result"].sol(float(N)),dtype=float)
+    u,theta,q,p,_torque=map(float,state)
+    x=math.exp(u)
+    v=system.potential(x,theta)["V"]/(3.0*system.M4**2*float(bundle["H_ref"])**2)
+    h2=q*q+p*p+v
+    if h2<=0 or not math.isfinite(h2): raise ArithmeticError(f"Invalid expanding H^2 at N={N}.")
+    return math.sqrt(h2)
+
+def initial_h(bundle,system):
+    ef=bundle["efold_result"]
+    return h_from_efold(bundle,system,float(ef.t[0]))
+
+def final_h(bundle,system):
+    cr=bundle["cosmic_result"]
+    if cr is not None: return float(cr.y[4,-1])
+    ef=bundle["efold_result"]
+    return h_from_efold(bundle,system,float(ef.t[-1]))
+
+def state_at_h(bundle,system,target_h):
+    """Return (u,theta,q,p,h,N,torque) and absolute dimensionless cosmic time."""
+    ef=bundle["efold_result"]
+    N0=float(ef.t[0]); N1=float(ef.t[-1])
+    h0=h_from_efold(bundle,system,N0)
+    hs=h_from_efold(bundle,system,N1)
+    tol=H_MATCH_TOLERANCE*max(1.0,abs(target_h),abs(h0),abs(hs))
+    if target_h>h0+tol:
+        raise ArithmeticError(f"Target h={target_h} exceeds initial h={h0}.")
+    if target_h>=hs-tol:
+        if abs(target_h-h0)<=tol:
+            N=N0
+        elif abs(target_h-hs)<=tol:
+            N=N1
+        else:
+            N=brentq(lambda n:h_from_efold(bundle,system,float(n))-target_h,N0,N1,xtol=5e-14)
+        u,theta,q,p,torque=map(float,ef.sol(float(N)))
+        h=h_from_efold(bundle,system,float(N))
+        tau=float(bundle["time_quadrature"].sol(float(N))[0])
+        return np.array([u,theta,q,p,h,N,torque],dtype=float),tau
+    cr=bundle["cosmic_result"]
+    if cr is None:
+        raise ArithmeticError(f"Target h={target_h} lies beyond the e-fold stage but no cosmic chart exists.")
+    t0=0.0; t1=float(cr.t[-1])
+    hc0=float(cr.sol(t0)[4]); hc1=float(cr.sol(t1)[4])
+    if not hc1-tol<=target_h<=hc0+tol:
+        raise ArithmeticError(f"Target h={target_h} outside cosmic chart [{hc1},{hc0}].")
+    if abs(target_h-hc0)<=tol: t=t0
+    elif abs(target_h-hc1)<=tol: t=t1
+    else: t=brentq(lambda t:float(cr.sol(float(t))[4])-target_h,t0,t1,xtol=5e-13)
+    state=np.asarray(cr.sol(float(t)),dtype=float)
+    return state,float(bundle["tau_switch"])+float(t)
+
+def reflected_residuals(A,B,tau_a,tau_b):
+    # Compare only physical state variables; torque_integral is auxiliary.
+    residuals={
       "u":float(np.max(np.abs(A[0]-B[0]))),
       "theta_sum":float(np.max(np.abs(A[1]+B[1]-2.0*math.pi))),
       "q":float(np.max(np.abs(A[2]-B[2]))),
@@ -55,44 +104,16 @@ def reflected_residuals(A,B):
       "h":float(np.max(np.abs(A[4]-B[4]))),
       "N":float(np.max(np.abs(A[5]-B[5]))),
     }
+    tau_a=np.asarray(tau_a,dtype=float); tau_b=np.asarray(tau_b,dtype=float)
+    residuals["cosmic_time_relative"]=float(np.max(
+      np.abs(tau_a-tau_b)/np.maximum(1.0,np.maximum(np.abs(tau_a),np.abs(tau_b)))
+    ))
+    return residuals
 
 def h0_event(bundle):
     cr=bundle["cosmic_result"]
     if cr is None or len(cr.t_events[1])==0: return None
     return float(cr.t_events[1][0]),np.asarray(cr.y_events[1][0],dtype=float)
-
-def state_on_expanding_branch(bundle,system,N):
-    ef=bundle["efold_result"]; cr=bundle["cosmic_result"]
-    switch_N=float(ef.t[-1])
-    if N<=switch_N+N_MATCH_TOLERANCE:
-        u,theta,q,p,torque=map(float,ef.sol(min(N,switch_N)))
-        x=math.exp(u)
-        v=system.potential(x,theta)["V"]/(3.0*system.M4**2*float(bundle["H_ref"])**2)
-        h2=q*q+p*p+v
-        if h2<=0 or not math.isfinite(h2): raise ArithmeticError(f"Non-positive H^2 at N={N}.")
-        return np.array([u,theta,q,p,math.sqrt(h2),N,torque],dtype=float)
-    event=h0_event(bundle)
-    if cr is None: raise ArithmeticError("Requested expanding N lies beyond an unavailable cosmic chart.")
-    end_t=event[0] if event is not None else float(cr.t[-1])
-    n_start=float(cr.sol(0.0)[5]); n_end=float(cr.sol(end_t)[5])
-    if not n_start-N_MATCH_TOLERANCE<=N<=n_end+N_MATCH_TOLERANCE:
-        raise ArithmeticError(f"Expanding N={N} is outside cosmic chart [{n_start},{n_end}].")
-    if abs(N-n_start)<=N_MATCH_TOLERANCE: t=0.0
-    elif abs(N-n_end)<=N_MATCH_TOLERANCE: t=end_t
-    else: t=brentq(lambda t: float(cr.sol(float(t))[5])-N,0.0,end_t,xtol=1e-12)
-    return np.asarray(cr.sol(t),dtype=float)
-
-def state_on_contracting_branch(bundle,N):
-    cr=bundle["cosmic_result"]; event=h0_event(bundle)
-    if cr is None or event is None: raise ArithmeticError("Contracting branch is unavailable.")
-    t0,n0=event[0],float(event[1][5])
-    t1=float(cr.t[-1]); n1=float(cr.sol(t1)[5])
-    if not n1-N_MATCH_TOLERANCE<=N<=n0+N_MATCH_TOLERANCE:
-        raise ArithmeticError(f"Contracting N={N} is outside [{n1},{n0}].")
-    if abs(N-n0)<=N_MATCH_TOLERANCE: t=t0
-    elif abs(N-n1)<=N_MATCH_TOLERANCE: t=t1
-    else: t=brentq(lambda t: float(cr.sol(float(t))[5])-N,t0,t1,xtol=1e-12)
-    return np.asarray(cr.sol(t),dtype=float)
 
 def audit_pair(index,pair,runner,solver,system,max_step_N,max_step_tau,outdir):
     left_id,right_id=pair
@@ -107,79 +128,53 @@ def audit_pair(index,pair,runner,solver,system,max_step_N,max_step_tau,outdir):
     left_h0,right_h0=h0_event(left),h0_event(right)
     if (left_h0 is None)!=(right_h0 is None):
         raise ArithmeticError(f"Reflection changed H=0 event existence for {left_id}/{right_id}.")
-    left_Nend=(left_h0[1][5] if left_h0 is not None else (
-        left["cosmic_result"].y[5,-1] if left["cosmic_result"] is not None else left["efold_result"].t[-1]
-    ))
-    right_Nend=(right_h0[1][5] if right_h0 is not None else (
-        right["cosmic_result"].y[5,-1] if right["cosmic_result"] is not None else right["efold_result"].t[-1]
-    ))
-    Nexp_end=min(float(left_Nend),float(right_Nend))
-    Nexp=np.linspace(0.0,Nexp_end,COMPARISON_POINTS)
-    A=np.column_stack([state_on_expanding_branch(left,system,float(n)) for n in Nexp])
-    B=np.column_stack([state_on_expanding_branch(right,system,float(n)) for n in Nexp])
-    residuals={f"expanding_{k}":v for k,v in reflected_residuals(A,B).items()}
+    h_start=min(initial_h(left,system),initial_h(right,system))
+    h_end=max(final_h(left,system),final_h(right,system))
+    if not h_start>h_end: raise ArithmeticError(f"No decreasing common h interval for {left_id}/{right_id}.")
+    hs=np.linspace(h_start,h_end,COMPARISON_POINTS)
+    A_list=[]; B_list=[]; tau_a=[]; tau_b=[]
+    for h in hs:
+        a,ta=state_at_h(left,system,float(h))
+        b,tb=state_at_h(right,system,float(h))
+        A_list.append(a); B_list.append(b); tau_a.append(ta); tau_b.append(tb)
+    A=np.column_stack(A_list); B=np.column_stack(B_list)
+    residuals=reflected_residuals(A,B,tau_a,tau_b)
     phase_delta=np.abs(A[1]+B[1]-2.0*math.pi)
     phase_i=int(np.argmax(phase_delta))
 
     h0_time_rel=float("nan"); hminus_time_rel=float("nan")
     if left_h0 is not None:
-        h0_res=reflected_residuals(left_h0[1].reshape(7,1),right_h0[1].reshape(7,1))
+        h0_res=reflected_residuals(left_h0[1].reshape(7,1),right_h0[1].reshape(7,1),
+          np.array([left_h0[0]]),np.array([right_h0[0]]))
         residuals.update({f"H0_{k}":v for k,v in h0_res.items()})
-        h0_time_rel=abs(left_h0[0]-right_h0[0])/max(1.0,abs(left_h0[0]),abs(right_h0[0]))
-        residuals["H0_time_relative"]=h0_time_rel
-
-        left_end_N=float(left["cosmic_result"].y[5,-1])
-        right_end_N=float(right["cosmic_result"].y[5,-1])
-        Ncontract_end=max(left_end_N,right_end_N)
-        Ncontract_start=min(float(left_h0[1][5]),float(right_h0[1][5]))
-        if Ncontract_end<Ncontract_start:
-            Nc=np.linspace(Ncontract_end,Ncontract_start,COMPARISON_POINTS)
-            C=np.column_stack([state_on_contracting_branch(left,float(n)) for n in Nc])
-            D=np.column_stack([state_on_contracting_branch(right,float(n)) for n in Nc])
-            residuals.update({f"contracting_{k}":v for k,v in reflected_residuals(C,D).items()})
-            phase_delta_c=np.abs(C[1]+D[1]-2.0*math.pi)
-            phase_ci=int(np.argmax(phase_delta_c))
-        else:
-            phase_delta_c=np.array([0.0]); phase_ci=0; Nc=np.array([float("nan")])
-
+        h0_time_rel=h0_res["cosmic_time_relative"]
         lc,rc=left["cosmic_result"],right["cosmic_result"]
         le,re=len(lc.t_events[6])>0,len(rc.t_events[6])>0
         if le!=re: raise ArithmeticError(f"Reflection changed H=-0.1 event existence for {left_id}/{right_id}.")
         if le:
             ls=np.asarray(lc.y_events[6][0],dtype=float)
             rs=np.asarray(rc.y_events[6][0],dtype=float)
-            hminus=reflected_residuals(ls.reshape(7,1),rs.reshape(7,1))
+            hminus=reflected_residuals(ls.reshape(7,1),rs.reshape(7,1),
+              np.array([float(lc.t_events[6][0])]),np.array([float(rc.t_events[6][0])]))
             residuals.update({f"Hminus01_{k}":v for k,v in hminus.items()})
-            hminus_time_rel=abs(float(lc.t_events[6][0])-float(rc.t_events[6][0]))/max(1.0,abs(float(lc.t_events[6][0])),abs(float(rc.t_events[6][0])))
-            residuals["Hminus01_time_relative"]=hminus_time_rel
-        else:
-            phase_delta_c=np.array([0.0]); phase_ci=0; Nc=np.array([float("nan")])
-    else:
-        phase_delta_c=np.array([0.0]); phase_ci=0; Nc=np.array([float("nan")])
+            hminus_time_rel=hminus["cosmic_time_relative"]
 
-    max_res=max(residuals.values())
-    worst=max(residuals,key=residuals.get)
+    max_res=max(residuals.values()); worst=max(residuals,key=residuals.get)
     row={"pair_index":index,"case_id_left":left_id,"case_id_right":right_id,
-         "g4_prime":g,"X_initial":x,"Z_initial_left":z,"phase_offset_initial_left":d,
-         "expanding_N_end":Nexp_end,"comparison_points":COMPARISON_POINTS,
-         "expanding_phase_max_residual":float(phase_delta[phase_i]),
-         "expanding_phase_max_N":float(Nexp[phase_i]),
-         "contracting_phase_max_residual":float(np.max(phase_delta_c)),
-         "contracting_phase_max_N":float(Nc[phase_ci]),
-         "H0_time_relative_difference":h0_time_rel,
-         "Hminus01_time_relative_difference":hminus_time_rel,
-         **{f"reflection_{k}_residual":v for k,v in residuals.items()},
-         "reflection_max_residual":max_res,"reflection_worst_component":worst,
-         "reflection_tolerance":REFLECTION_TOLERANCE}
+      "g4_prime":g,"X_initial":x,"Z_initial_left":z,"phase_offset_initial_left":d,
+      "h_start":h_start,"h_end":h_end,"comparison_points":COMPARISON_POINTS,
+      "phase_max_residual":float(phase_delta[phase_i]),"phase_max_h":float(hs[phase_i]),
+      "H0_time_relative_difference":h0_time_rel,"Hminus01_time_relative_difference":hminus_time_rel,
+      **{f"reflection_{k}_residual":v for k,v in residuals.items()},
+      "reflection_max_residual":max_res,"reflection_worst_component":worst,
+      "reflection_tolerance":REFLECTION_TOLERANCE}
     save_row(outdir/f"reflection_pair_{index}.csv",row)
     print(f"reflection {index}: {left_id}/{right_id}; max={max_res:.3e} ({worst}); "
-          f"theta_Nmax={phase_delta[phase_i]:.3e}@N={Nexp[phase_i]:.6g}; "
-          f"theta_contract_max={np.max(phase_delta_c):.3e}",flush=True)
+      f"phase_max={phase_delta[phase_i]:.3e}@h={hs[phase_i]:.6g}; "
+      f"H0_dt={h0_time_rel:.3e}; Hminus_dt={hminus_time_rel:.3e}",flush=True)
     if not math.isfinite(max_res) or max_res>REFLECTION_TOLERANCE:
-        raise ArithmeticError(f"Matched-N reflection failed {left_id}/{right_id}: "
-          f"max={max_res:.3e}, component={worst}, "
-          f"theta_Nmax={phase_delta[phase_i]:.3e}@N={Nexp[phase_i]:.9g}, "
-          f"theta_contract_max={np.max(phase_delta_c):.3e}@N={Nc[phase_ci]:.9g}, "
+        raise ArithmeticError(f"Matched-h reflection failed {left_id}/{right_id}: "
+          f"max={max_res:.3e}, component={worst}, phase={phase_delta[phase_i]:.3e}@h={hs[phase_i]:.9g}, "
           f"residuals={residuals}; limit={REFLECTION_TOLERANCE:.3e}")
     return row
 
