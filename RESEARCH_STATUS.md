@@ -23,6 +23,10 @@ The project separates source theorems, normalized spectral diagnostics, numerica
 
 The Lean project pins and imports Evgeny-Theorem for the higher-moment recurrences. The local H⁴ scalar definition and its remainder/convergence proofs remain explicit in this repository; the upstream graph/operator development is reused through the dependency and is not duplicated.
 
+## Radion / Wilson-line sector
+
+The homogeneous study of Issue #11 is summarised in [research/ISSUE11_CLOSING_REPORT_2026-12-17.md](research/ISSUE11_CLOSING_REPORT_2026-12-17.md). Without an external fluid, the tested initial data give no radiation-like phase: 168 of 180 trajectories turn into contraction and the 12 symmetric ones expand for 8 e-folds. These are finite-grid classical numerics.
+
 ## Not established
 
 - a physical derivation of the photon-sector parameter $\epsilon$;
