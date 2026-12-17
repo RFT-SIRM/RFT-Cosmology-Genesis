@@ -317,7 +317,7 @@ def run_pair(
     upper_x_limit.terminal = True
 
     cosmic_atol_one = np.array(
-        [2e-11, 2e-11, 2e-14, 2e-14, 2e-14, 2e-11, 2e-12],
+        [2e-11, 2e-11, 2e-14, 2e-17, 2e-14, 2e-11, 2e-12],
         dtype=float,
     )
     cosmic_solution = solve_ivp(
