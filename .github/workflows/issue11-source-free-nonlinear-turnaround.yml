@@ -59,7 +59,7 @@ jobs:
       - name: Validate dense-output reflection pair before the matrix
         run: >-
           python research/run_issue11_source_free_reflection_pair_2026-12-16.py
-          --group-index 0 --max-step 0.0025 --cosmic-max-step 100
+          --group-index 0 --cosmic-max-step 100
           --output-dir research/data/reflection-preflight
       - name: Upload preflight reflection diagnostics
         if: always()
@@ -139,7 +139,7 @@ jobs:
         run: >-
           python research/run_issue11_source_free_reflection_pair_2026-12-16.py
           --group-index "${{ matrix.group_index }}"
-          --max-step 0.0025 --cosmic-max-step 100
+          --cosmic-max-step 100
       - name: Upload dense-output reflection audit
         if: always()
         uses: actions/upload-artifact@v4
