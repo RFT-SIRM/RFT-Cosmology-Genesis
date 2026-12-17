@@ -27,6 +27,8 @@ Four repositories by Evgeny Zaprudnov form one research programme.
 
 The operators and models differ: a result in one repository does not carry over to another without a proof. The name “Theory of Everything” denotes the programme, not a completed physical theory.
 
+**Dissertation:** [DISSERTATION.md](DISSERTATION.md) — the invariant, the phenomenological coupling and the radion / Wilson-line study.
+
 ## Contents
 
 - [Project at a glance](#project-at-a-glance)
