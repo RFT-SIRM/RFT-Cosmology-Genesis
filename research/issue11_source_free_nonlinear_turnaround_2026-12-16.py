@@ -157,7 +157,7 @@ def potential_kernel_consistency_audit(
         for offset in offsets:
             for turns in large_turns:
                 theta = math.pi + offset + turns * TAU_PI
-                reflected_theta = TAU_PI - theta
+                reflected_theta = math.pi - (theta - math.pi)
                 left = _potential_bundle_cached(frw, source_free, float(x), theta)
                 right = _potential_bundle_cached(
                     frw, source_free, float(x), reflected_theta
