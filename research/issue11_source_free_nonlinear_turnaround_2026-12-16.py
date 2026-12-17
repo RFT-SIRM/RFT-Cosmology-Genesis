@@ -82,7 +82,7 @@ def _series_full_cached(x: float, theta: float):
     """The reference charged winding series with cached integer powers."""
     if x <= 0.0:
         raise ValueError("The compactification parameter x must be positive.")
-    theta = math.remainder(theta, TAU_PI)
+    theta = math.pi + math.remainder(theta - math.pi, TAU_PI)
     nmax = max(64, math.ceil(45.0 / x))
     n, n3, n5 = _winding_arrays(nmax)
     y = n * x
@@ -129,8 +129,9 @@ def _potential_bundle_cached(frw, source_free, x: float, theta: float):
 def potential_kernel_consistency_audit(
     frw, source_free, x_min: float, x_max: float
 ) -> float:
-    """Require the optimized kernel to match the reference to <= 1e-12."""
-    max_scaled_residual = 0.0
+    """Check reference agreement and reflection parity at large unwrapped phases."""
+    max_kernel_residual = 0.0
+    max_reflection_residual = 0.0
     offsets = (-1.0, -0.3, 0.0, 0.3, 1.0)
     x_samples = np.geomspace(x_min, x_max, 81)
     for x in x_samples:
@@ -139,17 +140,53 @@ def potential_kernel_consistency_audit(
             for phase in (theta, theta + 20.0 * TAU_PI):
                 reference = source_free.potential_bundle(frw, float(x), phase)
                 optimized = _potential_bundle_cached(frw, source_free, float(x), phase)
-                for a, b in zip(reference, optimized):
-                    residual = abs(float(a) - float(b)) / max(
-                        1.0, abs(float(a)), abs(float(b))
+                for left, right in zip(reference, optimized):
+                    residual = abs(float(left) - float(right)) / max(
+                        1.0, abs(float(left)), abs(float(right))
                     )
-                    max_scaled_residual = max(max_scaled_residual, residual)
-    if max_scaled_residual > 1e-12:
+                    max_kernel_residual = max(max_kernel_residual, residual)
+
+    # The charged potential is even about theta=pi and its first derivative
+    # is odd. Reducing theta modulo 2*pi about zero loses this parity at large
+    # unwrapped angles through cancellation in floating-point remainder.
+    # Exercise phases comparable to the longest trajectories in the turnaround
+    # scan (30,000 turns, about 1.9e5 radians), not merely one-period inputs.
+    large_turns = (0, 1_000, 30_000)
+    parity_x_samples = np.geomspace(x_min, x_max, 9)
+    for x in parity_x_samples:
+        for offset in offsets:
+            for turns in large_turns:
+                theta = math.pi + offset + turns * TAU_PI
+                reflected_theta = TAU_PI - theta
+                left = _potential_bundle_cached(frw, source_free, float(x), theta)
+                right = _potential_bundle_cached(
+                    frw, source_free, float(x), reflected_theta
+                )
+                parity_pairs = (
+                    (left[0], right[0]),
+                    (left[1], right[1]),
+                    (left[2], -right[2]),
+                    (left[3], right[3]),
+                )
+                for value, reflected_value in parity_pairs:
+                    residual = abs(float(value) - float(reflected_value)) / max(
+                        1.0, abs(float(value)), abs(float(reflected_value))
+                    )
+                    max_reflection_residual = max(
+                        max_reflection_residual, residual
+                    )
+
+    if max_kernel_residual > 1e-12:
         raise ArithmeticError(
             "Cached winding-series kernel differs from the reference by "
-            f"{max_scaled_residual:.3e} (> 1e-12)."
+            f"{max_kernel_residual:.3e} (> 1e-12)."
         )
-    return max_scaled_residual
+    if max_reflection_residual > 5e-14:
+        raise ArithmeticError(
+            "Winding-series reflection parity failed at large unwrapped phase: "
+            f"{max_reflection_residual:.3e} (> 5e-14)."
+        )
+    return max(max_kernel_residual, max_reflection_residual)
 
 
 def load_module(name: str, path: Path):
@@ -1200,7 +1237,7 @@ def main(shard_index: int | None = None) -> None:
     print(f"g4 grid={G4_VALUES}; X0 grid={X_VALUES}; Z0 grid={Z_VALUES}; delta grid={PHASE_OFFSETS}")
     print("No radiation fluid or external source; equations continue through V=0 and H=0.")
     print(f"Potential derivative/source residual: {max(derivative_audit.values()):.3e}")
-    print(f"Cached potential-kernel scaled residual: {kernel_residual:.3e} (limit 1e-12)")
+    print(f"Potential-kernel / large-phase reflection residual: {kernel_residual:.3e} (kernel limit 1e-12; parity limit 5e-14)")
 
     all_groups = [(gi, xi) for gi in range(len(G4_VALUES)) for xi in range(len(X_VALUES))]
     validate_shard_partitioning()
