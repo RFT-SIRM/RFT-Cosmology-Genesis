@@ -10,21 +10,21 @@ sound speed.
 
 Its baryon-photon inertia ratio is
 
-\[
+$$
 R_{\rm Pass1}(z)
 =\frac{3\Omega_b}
 {4q_m\Omega_\gamma(1+z)}.
-\]
+$$
 
 A geometric Weyl/dark-radiation contribution changes the background
 expansion, but it is not an additional physical photon bath. The
 ordinary photon density remains unchanged. Consequently,
 
-\[
+$$
 R_{\rm Weyl}(z)
 =\frac{3\Omega_b}
 {4\Omega_\gamma(1+z)}.
-\]
+$$
 
 Thus a background-level identification does not establish equality
 of the acoustic models.

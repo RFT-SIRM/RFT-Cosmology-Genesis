@@ -7,24 +7,24 @@
 Let q_m be constant in cosmological time for a fixed refinement level
 m and angle theta. The Pass-1 photon contribution is
 
-\[
+$$
 q_m \rho_\gamma(a)=q_m\rho_{\gamma,0}a^{-4}.
-\]
+$$
 
 It can be decomposed algebraically as
 
-\[
+$$
 q_m\rho_\gamma=\rho_\gamma+\rho_X,
 \qquad
 \rho_X=(q_m-1)\rho_\gamma.
-\]
+$$
 
 Since the reference photon component has equation of state
 p_gamma = rho_gamma/3, the corresponding effective residual has
 
-\[
+$$
 p_X=\frac13(q_m-1)\rho_\gamma=\frac13\rho_X.
-\]
+$$
 
 This is an effective background decomposition. It does not establish
 that X is a new material species.
@@ -33,27 +33,27 @@ that X is a new material species.
 
 For a standard separately conserved photon bath,
 
-\[
+$$
 \dot\rho_\gamma+4H\rho_\gamma=0.
-\]
+$$
 
 For constant q_m,
 
-\[
+$$
 \dot\rho_X+4H\rho_X=0.
-\]
+$$
 
 If q is time-dependent instead,
 
-\[
+$$
 \rho_X=(q-1)\rho_\gamma
-\]
+$$
 
 implies
 
-\[
+$$
 \dot\rho_X+4H\rho_X=\dot q\,\rho_\gamma.
-\]
+$$
 
 A covariant realization must account for this source through an
 interaction with another sector or through the geometric terms in the
@@ -64,30 +64,30 @@ equations and the Bianchi identity.
 
 The exact H4 invariant is
 
-\[
+$$
 I_m(\theta)=
 -16\frac{3^{m-1}+1}{3^{m+1}+3}
 \sin^2\left(\frac{\theta}{2}\right).
-\]
+$$
 
 It obeys
 
-\[
+$$
 -\frac83\le I_m(\theta)\le0.
-\]
+$$
 
 With
 
-\[
+$$
 q_m=1+\epsilon I_m(\theta),
-\]
+$$
 
 one has q_m <= 1 for epsilon >= 0. For epsilon > 0 and
 sin(theta/2) != 0, the effective residual is negative:
 
-\[
+$$
 \rho_X=(q_m-1)\rho_\gamma<0.
-\]
+$$
 
 The sharp lower endpoint of I_m is attained at m=1 and theta=pi.
 
@@ -100,42 +100,42 @@ equation, not necessarily the stress tensor of an independent fluid.
 Consider a homogeneous canonical scalar field with metric signature
 (-+++):
 
-\[
+$$
 S_\phi=\int d^4x\sqrt{-g}
 \left[-\frac12 g^{\mu\nu}
 \partial_\mu\phi\partial_\nu\phi-V(\phi)\right].
-\]
+$$
 
 Define
 
-\[
+$$
 K=\frac12\dot\phi^2\ge0.
-\]
+$$
 
 Its homogeneous density and pressure are
 
-\[
+$$
 \rho_\phi=K+V,\qquad p_\phi=K-V.
-\]
+$$
 
 Requiring an exact radiation equation of state,
 
-\[
+$$
 p_\phi=\frac13\rho_\phi,
-\]
+$$
 
 gives
 
-\[
+$$
 K-V=\frac13(K+V),
 \qquad V=\frac12K.
-\]
+$$
 
 Therefore
 
-\[
+$$
 \rho_\phi=\frac32K\ge0.
-\]
+$$
 
 Consequently, a single minimally coupled canonical scalar with
 positive kinetic term cannot, by itself, reproduce a negative

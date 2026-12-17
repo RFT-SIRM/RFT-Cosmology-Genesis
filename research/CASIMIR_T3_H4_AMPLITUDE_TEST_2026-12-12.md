@@ -9,19 +9,19 @@ conditions on a cubic spatial three-torus of comoving side length L.
 
 The regularized vacuum energy density is
 
-\[
+$$
 \rho_{\rm Cas}(a)=-\frac{C_3}{(aL)^4},
 \qquad C_3\simeq0.837537.
-\]
+$$
 
 The coefficient is the periodic-boundary-condition result for
 three spatial dimensions obtained using Epstein-zeta regularization.
 For this isotropic cubic geometry, the corresponding background
 pressure is
 
-\[
+$$
 p_{\rm Cas}=\frac13\rho_{\rm Cas}.
-\]
+$$
 
 Thus this candidate has the desired negative sign and radiation-like
 scale-factor dependence.
@@ -30,41 +30,41 @@ scale-factor dependence.
 
 The target Pass-1 correction is
 
-\[
+$$
 \rho_X(a)=(q_m-1)\rho_{\gamma,0}a^{-4},
 \qquad
 q_m=1+\epsilon I_m(\theta).
-\]
+$$
 
 For the reference point
 
-\[
+$$
 m=1,\quad\theta=\pi,\quad\epsilon=0.01,
-\]
+$$
 
 the exact invariant gives
 
-\[
+$$
 I_1(\pi)=-\frac83,\qquad q_1=\frac{73}{75},
-\]
+$$
 
 so the required negative amplitude is
 
-\[
+$$
 |\rho_X|=0.0266666667\,\rho_{\gamma,0}.
-\]
+$$
 
 Using T_gamma,0 = 2.7255 K and the blackbody formula
 rho_gamma = pi^2 T^4 / 15 in natural units, matching one periodic
 scalar requires
 
-\[
+$$
 L_{\rm required}
 =\left(
 \frac{C_3}{|q_1-1|\rho_{\gamma,0}}
 \right)^{1/4}
 \simeq 2.208\ {\rm mm}.
-\]
+$$
 
 ## 3. Cosmic-topology constraints
 
@@ -72,24 +72,24 @@ For a cubic torus the shortest non-contractible loop has length L.
 
 The Planck 2015 topology analysis gives
 
-\[
+$$
 R_i>\,0.97\chi_{\rm rec}
-\]
+$$
 
 for the cubic T3 torus at its stated 99% matched-circle confidence
 level, where R_i=L/2. Thus
 
-\[
+$$
 L>1.94\chi_{\rm rec}.
-\]
+$$
 
 A later analysis of matched-circle searches gives a generic
 shortest-loop bound above 98.5% of the comoving diameter of the
 last-scattering surface. Applied to homogeneous T3, this gives
 
-\[
+$$
 L>1.97\chi_{\rm rec}.
-\]
+$$
 
 For a scale comparison, this audit uses the project's baseline
 chi_rec = 13894.151642738916 Mpc. It does not perform a new topology
@@ -135,9 +135,9 @@ A physical construction must specify the complete field operator
 and its eigenfrequencies. Its vacuum energy depends on a spectral
 quantity of the form
 
-\[
+$$
 E_{\rm vac}=\frac12\sum_n \omega_n,
-\]
+$$
 
 with a defined regularization and renormalization prescription.
 Equivalently, one must derive the relevant spectral zeta function
@@ -173,9 +173,9 @@ additional field-theory specification.
 
 In particular, the simple conformal scaling
 
-\[
+$$
 \rho_{\rm Cas}(a)\propto a^{-4}
-\]
+$$
 
 is directly motivated for a massless conformally coupled field in
 the conformal vacuum on a conformally flat FLRW background. A
@@ -195,9 +195,9 @@ alone closes the cosmological equations.
 A separate 2026 analysis by Negro et al., arXiv:2609.28637,
 studies the infrared zero-mode freedom of a scalar on toroidal
 de Sitter sections. Its zero-mode contribution can have
-\[
+$$
 P=-\rho,
-\]
+$$
 which is cosmological-constant-like rather than radiation-like.
 This state-dependent contribution is distinct from the
 nonzero-mode periodic Casimir term considered in the amplitude
