@@ -54,12 +54,12 @@ jobs:
       - name: Validate transformed linear entropy equation
         run: >-
           python research/run_issue11_source_free_nonlinear_case_2026-12-16.py
-          --case-id 181 --max-step 0.0025 --cosmic-max-step 500
+          --case-id 181 --max-step 0.0025 --cosmic-max-step 100
           --output-dir research/data/linear-preflight
       - name: Validate dense-output reflection pair before the matrix
         run: >-
           python research/run_issue11_source_free_reflection_pair_2026-12-16.py
-          --group-index 0 --max-step 0.0025 --cosmic-max-step 500
+          --group-index 0 --max-step 0.0025 --cosmic-max-step 100
           --output-dir research/data/reflection-preflight
       - name: Upload preflight reflection diagnostics
         if: always()
@@ -99,7 +99,7 @@ jobs:
       - name: Compile single-case runner and merger
         run: python -m py_compile research/run_issue11_source_free_nonlinear_case_2026-12-16.py research/merge_issue11_source_free_nonlinear_shards_2026-12-16.py
       - name: Run one deterministic nonlinear trajectory
-        run: python research/run_issue11_source_free_nonlinear_case_2026-12-16.py --case-id "${{ matrix.case_id }}" --max-step 0.0025 --cosmic-max-step 500
+        run: python research/run_issue11_source_free_nonlinear_case_2026-12-16.py --case-id "${{ matrix.case_id }}" --max-step 0.0025 --cosmic-max-step 100
       - name: Upload trajectory diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -139,7 +139,7 @@ jobs:
         run: >-
           python research/run_issue11_source_free_reflection_pair_2026-12-16.py
           --group-index "${{ matrix.group_index }}"
-          --max-step 0.0025 --cosmic-max-step 500
+          --max-step 0.0025 --cosmic-max-step 100
       - name: Upload dense-output reflection audit
         if: always()
         uses: actions/upload-artifact@v4
