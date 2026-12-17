@@ -8,7 +8,6 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 SUMMARY_NAME = "issue11_source_free_nonlinear_turnaround_summary_2026-12-16"
@@ -79,46 +78,11 @@ def encode_primary_id(gi: int, xi: int, zi: int, di: int) -> int:
     return ((gi * X_COUNT + xi) * Z_COUNT + zi) * PHASE_COUNT + di + 1
 
 
-def compare_reflection(left: list[dict[str, str]], right: list[dict[str, str]]) -> dict[str, float]:
-    left_tau = np.array([number(row, "tau_Href_t") for row in left])
-    right_tau = np.array([number(row, "tau_Href_t") for row in right])
-    if np.any(np.diff(left_tau) <= 0.0) or np.any(np.diff(right_tau) <= 0.0):
-        raise ArithmeticError("Profile samples must be strictly increasing in cosmic time.")
-    tau_end = min(float(left_tau[-1]), float(right_tau[-1]))
-    times = np.linspace(0.0, tau_end, 301)
-
-    def interp(rows, tau, field):
-        values = np.array([number(row, field) for row in rows])
-        return np.interp(times, tau, values)
-
-    left_x = interp(left, left_tau, "x")
-    right_x = interp(right, right_tau, "x")
-    left_theta = interp(left, left_tau, "theta_unwrapped")
-    right_theta = interp(right, right_tau, "theta_unwrapped")
-    return {
-        "u": float(np.max(np.abs(np.log(left_x) - np.log(right_x)))),
-        "theta_sum": float(np.max(np.abs(left_theta + right_theta - 2.0 * math.pi))),
-        "q": float(np.max(np.abs(
-            interp(left, left_tau, "q_chi") - interp(right, right_tau, "q_chi")
-        ))),
-        "p_sum": float(np.max(np.abs(
-            interp(left, left_tau, "p_theta") + interp(right, right_tau, "p_theta")
-        ))),
-        "h": float(np.max(np.abs(
-            interp(left, left_tau, "h_H_over_Href") - interp(right, right_tau, "h_H_over_Href")
-        ))),
-        "N": float(np.max(np.abs(
-            interp(left, left_tau, "N_minus_N0") - interp(right, right_tau, "N_minus_N0")
-        ))),
-    }
-
-
-def main(cases_dir: Path) -> None:
+def main(cases_dir: Path, reflection_dir: Path) -> None:
     primary_rows: list[dict[str, str]] = []
     linear_rows: list[dict[str, str]] = []
     linear_metadata_rows: list[dict[str, str]] = []
     refinement_rows: list[dict[str, str]] = []
-    profiles_by_case: dict[int, list[dict[str, str]]] = {}
     all_profile_rows: list[dict[str, str]] = []
 
     for case_id in range(1, PRIMARY_COUNT + LINEAR_COUNT + 1):
@@ -170,7 +134,6 @@ def main(cases_dir: Path) -> None:
             )
         if {int(number(row, "case_index")) for row in profile} != {case_id}:
             raise ArithmeticError(f"Profile ID mismatch in {profile_path}.")
-        profiles_by_case[case_id] = profile
         all_profile_rows.extend(profile)
 
     if len(primary_rows) != PRIMARY_COUNT:
@@ -182,31 +145,35 @@ def main(cases_dir: Path) -> None:
     if len(all_profile_rows) != (PRIMARY_COUNT + LINEAR_COUNT) * PROFILE_POINTS:
         raise ArithmeticError("Merged profile row count does not equal 192 x 401.")
 
-    reflection_max = {
-        "u": 0.0, "theta_sum": 0.0, "q": 0.0, "p_sum": 0.0, "h": 0.0, "N": 0.0
-    }
-    reflection_orbits = 0
+    expected_reflection_pairs: list[tuple[int, int]] = []
     for case_id in range(1, PRIMARY_COUNT + 1):
         gi, xi, zi, di = decode_primary_id(case_id)
-        partner_id = encode_primary_id(
-            gi, xi, Z_COUNT - 1 - zi, PHASE_COUNT - 1 - di
-        )
-        if case_id > partner_id:
-            continue
-        values = compare_reflection(
-            profiles_by_case[case_id], profiles_by_case[partner_id]
-        )
-        for key, value in values.items():
-            reflection_max[key] = max(reflection_max[key], value)
-        reflection_orbits += 1
+        partner_id = encode_primary_id(gi, xi, Z_COUNT - 1 - zi, PHASE_COUNT - 1 - di)
+        if case_id <= partner_id:
+            expected_reflection_pairs.append((case_id, partner_id))
+    if len(expected_reflection_pairs) != 96:
+        raise ArithmeticError(f"Expected 96 reflection orbits; got {len(expected_reflection_pairs)}.")
 
-    if reflection_orbits != 96:
-        raise ArithmeticError(f"Expected 96 reflection orbits; got {reflection_orbits}.")
-    reflection_residual = max(reflection_max.values())
-    if reflection_residual > REFLECTION_TOLERANCE:
-        raise ArithmeticError(
-            f"Reflection audit failed: {reflection_residual:.3e} > {REFLECTION_TOLERANCE:.3e}"
-        )
+    reflection_files = list(reflection_dir.glob("reflection_pair_*.csv"))
+    if len(reflection_files) != 96:
+        raise ArithmeticError(f"Expected 96 dense-output reflection artifacts; got {len(reflection_files)}.")
+    reflection_max = {"u":0.0,"theta_sum":0.0,"q":0.0,"p_sum":0.0,"h":0.0,"N":0.0}
+    reflection_orbits = 0
+    for pair_index,(left_id,right_id) in enumerate(expected_reflection_pairs):
+        path = reflection_dir / f"reflection_pair_{pair_index}.csv"
+        _header,rows = read_csv(path)
+        if len(rows)!=1:
+            raise ArithmeticError(f"{path} must contain exactly one row.")
+        row=rows[0]
+        if int(number(row,"pair_index"))!=pair_index or int(number(row,"case_id_left"))!=left_id or int(number(row,"case_id_right"))!=right_id:
+            raise ArithmeticError(f"Wrong orbit identity in {path}; expected {left_id}/{right_id}.")
+        for key in reflection_max:
+            reflection_max[key]=max(reflection_max[key],number(row,f"reflection_{key}_residual"))
+        reflection_orbits+=1
+    reflection_residual=max(reflection_max.values())
+    if reflection_residual>REFLECTION_TOLERANCE:
+        detail=", ".join(f"{key}={value:.3e}" for key,value in reflection_max.items())
+        raise ArithmeticError(f"Dense-output reflection audit failed: {detail}; limit={REFLECTION_TOLERANCE:.3e}.")
 
     primary_rows.sort(key=lambda row: int(number(row, "case_index")))
     linear_rows.sort(key=lambda row: int(number(row, "case_index")))
@@ -333,5 +300,6 @@ def main(cases_dir: Path) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cases-dir", type=Path, required=True)
+    parser.add_argument("--reflection-dir", type=Path, required=True)
     args = parser.parse_args()
-    main(args.cases_dir)
+    main(args.cases_dir, args.reflection_dir)
