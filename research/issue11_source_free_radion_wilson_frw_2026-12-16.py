@@ -65,7 +65,7 @@ def series_full(x: float, theta: float) -> tuple[float, float, float, float]:
     """P, P_x, P_theta, P_thetatheta for the massive winding series."""
     if x <= 0.0:
         raise ValueError("The compactification parameter x must be positive.")
-    theta = math.remainder(theta, 2.0 * math.pi)
+    theta = math.pi + math.remainder(theta - math.pi, 2.0 * math.pi)
     nmax = max(64, math.ceil(45.0 / x))
     n = np.arange(1, nmax + 1, dtype=float)
     y = n * x
