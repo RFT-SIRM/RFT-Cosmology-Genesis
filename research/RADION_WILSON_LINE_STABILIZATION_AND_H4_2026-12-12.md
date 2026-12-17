@@ -6,56 +6,56 @@
 
 Use the Einstein-frame Kaluza-Klein metric
 
-\[
+$$
 d\hat s^2=
 \Phi^{-1/3}g_{\mu\nu}dx^\mu dx^\nu
 +\Phi^{2/3}(dy+A_\mu dx^\mu)^2,
 \qquad y\sim y+L.
-\]
+$$
 
 The physical circumference is
 
-\[
+$$
 L_{\rm phys}=L\Phi^{1/3}.
-\]
+$$
 
 For the zero-mode sector, set the metric KK vector and the four-
 dimensional gauge-vector background to zero. Let the radion
-\(\Phi(x)>0\) and Wilson-line phase \(\theta(x)\) remain dynamical.
+$\Phi(x)>0$ and Wilson-line phase $\theta(x)$ remain dynamical.
 
 Assume a canonical five-dimensional Einstein-Hilbert term with
-coefficient \(M_5^3/2\) and a canonical five-dimensional
-\(U(1)\) field-strength term \(-F_{MN}F^{MN}/4\). With
-\(M_4^2=M_5^3L\), dimensional reduction gives
+coefficient $M_5^3/2$ and a canonical five-dimensional
+$U(1)$ field-strength term $-F_{MN}F^{MN}/4$. With
+$M_4^2=M_5^3L$, dimensional reduction gives
 
-\[
+$$
 S_4=\int d^4x\sqrt{-g}\left[
 \frac{M_4^2}{2}R
 -\frac{M_4^2}{12}(\partial\ln\Phi)^2
 -\frac{\Phi^{-2/3}}{2g_4'^2L^2}(\partial\theta)^2
 -V(\Phi,\theta)
 \right].
-\]
+$$
 
 The Wilson-line normalization follows from
-\(B_5=\theta/(g_5'L)\) and \(g'_4=g'_5/\sqrt L\).
+$B_5=\theta/(g_5'L)$ and $g'_4=g'_5/\sqrt L$.
 
 Define the canonical radion
 
-\[
+$$
 \chi=\frac{M_4}{\sqrt6}\ln\Phi.
-\]
+$$
 
 The two-scalar field-space metric is
 
-\[
+$$
 ds_{\rm field}^2=d\chi^2+
 f_\theta^2(\chi)d\theta^2,
 \qquad
 f_\theta(\chi)=
 \frac{1}{g'_4L}
 e^{-\sqrt{2/3}\chi/M_4}.
-\]
+$$
 
 This is the zero-mode Einstein-frame reduction. It does not include
 the higher KK perturbations or their loop corrections to the kinetic
@@ -67,94 +67,94 @@ Follow the one-loop potential of Abe, Inami, Kawamura and Koyama.
 Use one charged massive 5D Dirac fermion and four neutral massive
 5D Dirac fermions:
 
-\[
+$$
 c_1=1,\qquad c_2=4.
-\]
+$$
 
-Let \(m_\psi\) be the charged mass, \(\mu\) the common neutral
+Let $m_\psi$ be the charged mass, $\mu$ the common neutral
 mass, and
 
-\[
+$$
 r=\frac{\mu}{m_\psi},
 \qquad
 x=Lm_\psi\Phi^{1/3}.
-\]
+$$
 
 Define
 
-\[
+$$
 \mathcal P(x,\theta)=
 \sum_{n=1}^{\infty}
 \frac{e^{-nx}}{n^5}
 \left(1+nx+\frac{n^2x^2}{3}\right)
 \cos(n\theta).
-\]
+$$
 
 Then the full potential is
 
-\[
+$$
 V(\Phi,\theta)=
 \frac{3}{\pi^2\Phi^2L^4}
 \left[-2\zeta(5)+\mathcal P(x,\theta)+4\mathcal P(rx,0)\right].
-\]
+$$
 
 Equivalently,
 
-\[
+$$
 V(x,\theta)=
 \frac{3m_\psi^6L^2}{\pi^2x^6}U_r(x,\theta),
-\]
+$$
 
 where
 
-\[
+$$
 U_r(x,\theta)=
 -2\zeta(5)+\mathcal P(x,\theta)+4\mathcal P(rx,0).
-\]
+$$
 
 For this field content the published radion-stability condition
-\(c_2>c_1+2\) is satisfied. The phase minimum occurs at
-\(\theta=\pi\).
+$c_2>c_1+2$ is satisfied. The phase minimum occurs at
+$\theta=\pi$.
 
 ## 3. Stationarity and Hessian
 
-At \(\theta=\pi\), a stationary radion satisfies
+At $\theta=\pi$, a stationary radion satisfies
 
-\[
+$$
 x\,\partial_xU_r(x,\pi)-6U_r(x,\pi)=0.
-\]
+$$
 
 At a stationary point, define
 
-\[
+$$
 W(x,\theta)=\frac{U_r(x,\theta)}{x^6}.
-\]
+$$
 
 Its relevant curvatures are
 
-\[
+$$
 W_{xx}=
 \frac{U_{xx}-30U/x^2}{x^6},
 \qquad
 W_{\theta\theta}=
 \frac{U_{\theta\theta}}{x^6}.
-\]
+$$
 
 The canonical masses at the stationary point are
 
-\[
+$$
 m_\chi^2=
 \frac{2x_*^2}{3M_4^2}
 \frac{3m_\psi^6L^2}{\pi^2}W_{xx},
-\]
+$$
 
 and
 
-\[
+$$
 m_\theta^2=
 g_4'^2\frac{x_*^2}{m_\psi^2}
 \frac{3m_\psi^6L^2}{\pi^2}W_{\theta\theta}.
-\]
+$$
 
 The mixed Hessian vanishes at theta = pi by reflection symmetry.
 
@@ -162,12 +162,12 @@ The mixed Hessian vanishes at theta = pi by reflection symmetry.
 
 Use the illustrative parameters
 
-\[
+$$
 m_\psi=10^{10}\ {\rm GeV},\qquad
 L=3\cdot10^{-17}\ {\rm GeV}^{-1},
 \qquad
 M_4=2.435\cdot10^{18}\ {\rm GeV}.
-\]
+$$
 
 The following results are obtained by solving the stationarity
 equation and evaluating the positive-s H4 profile bound:
@@ -221,12 +221,12 @@ cutoff.
 
 At a static minimum,
 
-\[
+$$
 \dot\chi=\dot\theta=0,\qquad
 \rho=V_{\min},\qquad p=-V_{\min},
-\]
+$$
 
-so the stabilized contribution is vacuum-like, \(w=-1\), not
+so the stabilized contribution is vacuum-like, $w=-1$, not
 radiation-like.
 
 For small oscillations around a quadratic minimum, after
@@ -234,17 +234,17 @@ subtracting the vacuum offset, the averaged equation of state
 is matter-like rather than radiation-like. The one-loop
 Wilson-line potential therefore supplies a controlled H4-like
 angular profile and a radion-stabilization example, but does
-not derive the Pass-1 \(a^{-4}\) cosmological source.
+not derive the Pass-1 $a^{-4}$ cosmological source.
 
 The H4 refinement amplitude
 
-\[
+$$
 A_\ell=16\frac{3^{\ell-1}+1}{3^{\ell+1}+3}
-\]
+$$
 
 has not been derived from the 5D species count or from the
-radion minimum. The refinement level \(\ell\), the charged
-fermion mass \(m_\psi\), and the neutral mass \(\mu\) are
+radion minimum. The refinement level $\ell$, the charged
+fermion mass $m_\psi$, and the neutral mass $\mu$ are
 distinct parameters.
 
 ## 7. Research conclusion
@@ -258,7 +258,7 @@ nontrivial test:
   the computed minima.
 
 It does not yet pass the cosmological-source test:
-the static effective potential has \(w=-1\), its vacuum energy
+the static effective potential has $w=-1$, its vacuum energy
 requires an enormous uplift, and no derivation of the
 H4 refinement amplitude has been obtained.
 

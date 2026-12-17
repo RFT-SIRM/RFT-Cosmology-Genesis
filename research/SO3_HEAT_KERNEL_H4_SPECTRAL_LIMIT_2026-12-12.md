@@ -11,17 +11,17 @@ The standard heat kernel on a compact group has a character
 expansion. On SO(3), only integer spins occur. With the Laplacian
 normalization
 
-\[
+$$
 -\Delta_{SO(3)}\chi_j=j(j+1)\chi_j,
-\]
+$$
 
 the heat kernel from the identity is
 
-\[
+$$
 K_t(U)=
 \sum_{j=0}^{\infty}
 (2j+1)e^{-tj(j+1)}\chi_j(U).
-\]
+$$
 
 This character expansion and the SO(3) Casimir eigenvalue are
 standard; see Kawamoto, Nielsen and Sato, Section 5.1,
@@ -29,61 +29,61 @@ equations (5.6)-(5.13).
 
 Define the heat-kernel defect after removing the singlet:
 
-\[
+$$
 D_t(\theta)=K_t(I)-K_t(U(\theta))
 =
 \sum_{j=1}^{\infty}
 (2j+1)e^{-tj(j+1)}
 \left[(2j+1)-\chi_j(U(\theta))\right].
-\]
+$$
 
 For integer spin,
 
-\[
+$$
 \chi_j(U(\theta))
 =1+2\sum_{w=1}^{j}\cos(w\theta).
-\]
+$$
 
 Therefore each defect term is nonnegative:
 
-\[
+$$
 d_j(\theta)
 =(2j+1)-\chi_j(U(\theta))
 =4\sum_{w=1}^{j}\sin^2(w\theta/2).
-\]
+$$
 
 ## 2. Leading adjoint sector
 
 For j = 1,
 
-\[
+$$
 d_1(\theta)=3-\chi_1(U(\theta))
 =4\sin^2(\theta/2).
-\]
+$$
 
 The first nontrivial heat-kernel contribution is thus
 
-\[
+$$
 D_t(\theta)=
 3e^{-2t}\,4\sin^2(\theta/2)
 +\sum_{j=2}^{\infty}
 (2j+1)e^{-tj(j+1)}d_j(\theta).
-\]
+$$
 
 The next eigenvalue is j(j+1)=6, so the first correction is
 suppressed relative to the adjoint sector by e^{-4t}.
 
 Define the normalized profile
 
-\[
+$$
 H_t(\theta)=\frac{D_t(\theta)}{D_t(\pi)}.
-\]
+$$
 
 Then
 
-\[
+$$
 \lim_{t\to\infty}H_t(\theta)=\sin^2(\theta/2)
-\]
+$$
 
 uniformly on [0, pi].
 
@@ -94,13 +94,13 @@ of the SO(3) group heat kernel after removal of the trivial sector.
 
 For every positive integer w,
 
-\[
+$$
 |\sin(wx)|\le w|\sin x|.
-\]
+$$
 
 Consequently,
 
-\[
+$$
 \frac{d_j(\theta)}{d_1(\theta)}
 =
 \sum_{w=1}^{j}
@@ -110,53 +110,53 @@ Consequently,
 \sum_{w=1}^{j}w^2
 =
 \frac{j(j+1)(2j+1)}6.
-\]
+$$
 
 Write
 
-\[
+$$
 D_t(\theta)
 =3e^{-2t}d_1(\theta)(1+r_t(\theta)).
-\]
+$$
 
 The nonnegative correction satisfies
 
-\[
+$$
 0\le r_t(\theta)\le B(t),
-\]
+$$
 
 where
 
-\[
+$$
 B(t)=
 \sum_{j=2}^{\infty}
 \frac{(2j+1)^2j(j+1)}{18}
 e^{-t(j(j+1)-2)}.
-\]
+$$
 
 Since d_1(theta)/d_1(pi) = sin^2(theta/2),
 
-\[
+$$
 H_t(\theta)
 =\sin^2(\theta/2)
 \frac{1+r_t(\theta)}{1+r_t(\pi)}.
-\]
+$$
 
 Both r_t(theta) and r_t(pi) lie in [0,B(t)], so
 
-\[
+$$
 \boxed{
 \sup_{\theta\in[0,\pi]}
 |H_t(\theta)-\sin^2(\theta/2)|
 \le B(t).
 }
-\]
+$$
 
 At large t,
 
-\[
+$$
 B(t)=\frac{25}{3}e^{-4t}+O(e^{-10t}).
-\]
+$$
 
 The first omitted term in the heat-kernel calculation is
 bounded separately. For t >= 0.75, the sum after j=60 is
@@ -186,17 +186,17 @@ Representative values:
 The CSV contains results for refinement levels m = 1, 2, 3, 5
 and 10. The refinement level changes the exact H4 amplitude
 
-\[
+$$
 A_m=16\frac{3^{m-1}+1}{3^{m+1}+3},
-\]
+$$
 
 but not its normalized angular profile.
 
 For the regularized H4 amplitude
 
-\[
+$$
 I_{m,t}(\theta)=-A_m H_t(\theta),
-\]
+$$
 
 the absolute error from the exact invariant is bounded by
 A_m B(t).
