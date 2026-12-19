@@ -1,4 +1,4 @@
-# A Spectral Invariant and Reduced Cosmology Models: Exact Results, Phenomenological Coupling and a Negative Result for a Radiation Sector
+# A Spectral Invariant and Reduced Cosmology Models: Exact Results and a Finite-Grid Study of the Source-Free Radion/Wilson-Line Sector
 
 ## Research dissertation
 
@@ -11,7 +11,7 @@
 
 ## Abstract
 
-This dissertation collects what the repository establishes about a scalar spectral invariant, its use in a reduced phenomenological cosmology, and a numerical study of a homogeneous radion and Wilson-line system. The invariant is the fourth-moment trace defect of the SU(2)-connected operators of the Sierpiński gasket, divided by the dimension of the Hilbert space. Its exact finite-level remainder, its limit and its sharp bounds are proved in Lean 4. A coupling of this invariant to the photon sector is defined as an ansatz; the exact condition for its positivity is proved, but its physical origin is not derived. A separate classical computation of 180 trajectories finds no radiation-like phase without an external fluid. No observational claim is made.
+This dissertation collects what the repository establishes about a scalar spectral invariant, its use in a reduced phenomenological cosmology, and a numerical study of a homogeneous radion and Wilson-line system. The invariant is the fourth-moment trace defect of the SU(2)-connected operators of the Sierpiński gasket, divided by the dimension of the Hilbert space. Its exact finite-level remainder, its limit and its sharp bounds are proved in Lean 4. A coupling of this invariant to the photon sector is defined as an ansatz; the exact condition for its positivity is proved, but its physical origin is not derived. A separate classical computation of 180 trajectories finds no sustained radiation-like phase within the tested finite grid and integration window of the source-free homogeneous radion/Wilson-line system. This is a finite-grid result, not a no-go theorem for radiation production or for other sectors. No observational claim is made.
 
 **Keywords:** spectral invariant; Sierpiński gasket; phenomenological coupling; acoustic scale; radion; Wilson line; Lean 4.
 
@@ -26,7 +26,7 @@ This dissertation collects what the repository establishes about a scalar spectr
 | Normalized H⁶, H⁸, H¹⁰, H¹² sequences and their limits | Lean theorems with the starting levels and boundaries of Section 3 |
 | The coupling factor is positive at every level and angle exactly when ε < 3/8 | Lean theorem |
 | Zero-coupling acoustic-scale control | Reproducible numerics |
-| No radiation-like phase in the source-free radion / Wilson-line system | Numerical, finite grid |
+| No sustained radiation-like phase in the tested source-free homogeneous radion / Wilson-line grid | Numerical, finite grid and integration window |
 | Physical origin of ε, any link between the refinement index and cosmic time | Not established |
 | Agreement with observations | Not established, not claimed |
 
@@ -65,7 +65,7 @@ and I_m(θ) tends to I_∞(θ). At θ = π/2 this gives I_∞ = −8/9 and I_m +
 
 and the lower bound is attained at m = 1, θ = π.
 
-Lean declarations: **rftInvariant_remainder**, **rftInvariant_exact_decomposition**, **rftInvariant_tendsto**, **rftInvariant_nonpos**, **rftInvariant_lowerBound**, in **formalization/lean/CosmologyGenesis.lean**. The matrix theorem behind I_m is proved in the repository Evgeny-Theorem and is imported as a dependency.
+Lean declarations: **rftInvariant_remainder**, **rftInvariant_exact_decomposition**, **rftInvariant_tendsto**, **rftInvariant_nonpos**, **rftInvariant_lowerBound**, in **formalization/lean/CosmologyGenesis.lean**. The operator-level H⁴ trace-defect theorem is proved in the upstream Evgeny's Theorem repository. This repository separately defines the scalar invariant from the corresponding closed-form expression and proves its finite-level remainder, bounds, and convergence. Evgeny's Theorem is pinned as a dependency for the imported higher-moment recurrences; this repository does not claim a Lean-checked bridge from the upstream matrix trace theorem to the local scalar definition.
 
 ## 3. Higher moments
 
@@ -75,7 +75,7 @@ The normalized sequences for the sixth, eighth, tenth and twelfth moments are de
 |---|---|---|
 | H⁶, H⁸ | 3 | The finite 2 → 3 transition is an exact symbolic certificate outside the Lean kernel |
 | H¹⁰ | 5 | The correction coefficient remains an exact finite trace expression |
-| H¹² | 3 | The explicit polynomial form of two finite coefficients is an external exact certificate |
+| H¹² | 3 | The 3 → 4 recurrence bridge is Lean-proved upstream; explicit polynomial identities for the two finite base quantities are exact certificates outside the Lean kernel |
 
 These sequences are spectral diagnostics. None of them is coupled to a cosmological quantity. The signed-flux H¹⁰ computation of Phi-Genesis concerns a different operator and is not used here.
 
@@ -161,12 +161,9 @@ python research/run_issue11_source_free_nonlinear_case_2026-12-16.py --case-id 1
 
 ## 10. Conclusion
 
-The mathematical layer is exact: the invariant, its remainder, its bounds and the positivity condition of the coupling are theorems. The physical layer is open. The coupling is an ansatz without derivation, no observational statement is made, and the one dynamical study of the radion and Wilson-line system gives a negative result for a radiation sector.
+The mathematical layer is exact within its stated definitions and proof boundaries: the scalar invariant, its remainder, its bounds, and the positivity condition of the coupling are Lean theorems. The physical layer remains open. The coupling is an ansatz without a physical derivation, no observational statement is made, and the finite-grid radion/Wilson-line calculation finds no sustained radiation-like phase in the tested source-free homogeneous zero-mode sector. This is not a no-go theorem for radiation production or for a broader radiation sector.
 
 ## Relation to the other parts of the programme
 
 The invariant comes from Evgeny-Theorem. The operators of Phi-Genesis are different objects, and no result there is used here.
 
-## Use of AI tools
-
-The research was carried out within the author’s RFT–SIRM framework. General-purpose large language model assistants were used during development as aids for writing code, for proof engineering in Lean, and for drafting and editing text. The validity of every Lean proof is checked by the Lean kernel; the author reviewed the results and takes full responsibility for the content of this document.
