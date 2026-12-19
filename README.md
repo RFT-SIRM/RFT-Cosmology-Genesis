@@ -16,13 +16,13 @@
 
 ## The RFT-SIRM research programme
 
-Five repositories by Evgeny Zaprudnov form one research programme.
+The mathematical and cosmological core of the RFT-SIRM research programme is represented across five closely related repositories.
 
 | Repository | Subject | Established | Open |
 |---|---|---|---|
 | [Evgeny-Theorem](https://github.com/RFT-SIRM/Evgeny-Theorem) | SU(2)-connected operators on Sierpiński gaskets and simplices | Exact fourth-moment identity at every level, on the gasket and on simplices of every dimension d ≥ 2 (Lean) | Lean proofs of some finite certificates for higher moments |
 | [Phi-Genesis](https://github.com/RFT-SIRM/Phi-Genesis) | Spectrum of signed and signless gasket Laplacians | Convergence of the least eigenvalue and the quadratic root-shift law (Lean) | Effective error bound, exceptional set, link to the external operator |
-| [RFT-Cosmology-Genesis](https://github.com/RFT-SIRM/RFT-Cosmology-Genesis) (this repository) | A scalar spectral invariant and reduced cosmology models | Exact limit of the invariant (Lean); numerically, no radiation-like phase in the radion / Wilson-line zero modes | Physical derivation of the coupling; a radiation sector |
+| [RFT-Cosmology-Genesis](https://github.com/RFT-SIRM/RFT-Cosmology-Genesis) (this repository) | A scalar spectral invariant and reduced cosmology models | Lean-checked exact limit of the scalar H⁴ invariant; no sustained radiation-like phase found on the tested source-free homogeneous radion / Wilson-line grid | Physical derivation of the coupling; a radiation sector |
 | [Evgeny-s-Theory-of-Everything](https://github.com/RFT-SIRM/Evgeny-s-Theory-of-Everything) | Synthesis, dissertation and evidence ledger | Pinned source revisions and a claim-by-claim status record | A proved bridge between the operator families |
 | [General-Field-Theory](https://github.com/RFT-SIRM/General-Field-Theory) | Charged two-component fields on the programme's graphs and their effective action | Written proofs and exact finite certificates for the trace defects of the effective action; not Lean-checked | See its OPEN_PROBLEMS.md |
 
