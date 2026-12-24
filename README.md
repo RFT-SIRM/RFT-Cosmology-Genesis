@@ -2,14 +2,14 @@
 
 # RFT-Cosmology-Genesis
 
-### An exact spectral invariant, a reduced phenomenological model, and independently tracked cosmological diagnostics
+### Exact spectral invariants · Reduced cosmology · Higher-dimensional dynamics
 
-[![CI](https://github.com/RFT-SIRM/RFT-Cosmology-Genesis/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/RFT-SIRM/RFT-Cosmology-Genesis/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat&logo=python&logoColor=white)](https://www.python.org/)
-[![Lean 4](https://img.shields.io/badge/Lean_4-Kernel_checked-3ee290?style=flat)](formalization/lean/CosmologyGenesis.lean)
-[![Research](https://img.shields.io/badge/Research-Exploratory-2563eb?style=flat)](RESEARCH_STATUS.md)
-[![License](https://img.shields.io/badge/License-Apache_2.0-yellow?style=flat)](LICENSE)
-
+<p align="center">
+  <a href="https://github.com/RFT-SIRM/Evgeny-Theorem/blob/main/THEOREM.md"><img src="badges/01-su2-foundation.svg" width="148" height="30" alt="SU(2) theorem, pinned upstream mathematical foundation"></a>&nbsp;&nbsp;  <a href="EXACT_INVARIANT_REMAINDER_THEOREM.md"><img src="badges/02-h4-invariant.svg" width="148" height="30" alt="Exact H4 scalar invariant, limit and finite-level remainder"></a>&nbsp;&nbsp;  <a href="SPECTRAL_MOMENT_DOSSIER.md"><img src="badges/03-higher-moments.svg" width="148" height="30" alt="Higher spectral moments H6 H8 H10 and H12 with stated proof boundaries"></a>&nbsp;&nbsp;  <a href="formalization/lean/CosmologyGenesis.lean"><img src="badges/04-lean-formalization.svg" width="148" height="30" alt="Lean formalization of the scalar invariant and normalized higher-moment limits"></a>&nbsp;&nbsp;  <a href="MODEL_SPEC.md"><img src="badges/05-pass1-cosmology.svg" width="148" height="30" alt="Pass-1 reduced phenomenological cosmology model"></a>
+</p>
+<p align="center">
+  <a href="PHYSICAL_MODEL_SPEC.md"><img src="badges/06-physical-derivation.svg" width="148" height="30" alt="Physical derivation remains open; see physical model specification"></a>&nbsp;&nbsp;  <a href="research/ISSUE11_CLOSING_REPORT_2026-12-17.md"><img src="badges/07-radion-wilson-line.svg" width="148" height="30" alt="Source-free finite-grid radion and Wilson-line dynamics study"></a>&nbsp;&nbsp;  <a href="research/KK_TOWER_SPECIES_CUTOFF_2026-12-15.md"><img src="badges/08-kk-tower-audit.svg" width="148" height="30" alt="Kaluza-Klein tower accessibility and species-cutoff audit"></a>&nbsp;&nbsp;  <a href="research/PLANCK_CMB_CHECKPOINT_2026-11-13.md"><img src="badges/09-planck-camb.svg" width="148" height="30" alt="Separate exploratory standard-gravity Planck and CAMB diagnostics"></a>&nbsp;&nbsp;  <a href="RESEARCH_STATUS.md"><img src="badges/10-research-status.svg" width="148" height="30" alt="Research status, evidence boundaries and open questions"></a>
+</p>
 </div>
 
 ---

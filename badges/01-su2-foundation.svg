@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="34" viewBox="0 0 168 34" role="img" aria-label="SU(2) theorem, pinned upstream mathematical foundation">
+<defs><linearGradient id="panel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#192E4C"/><stop offset=".52" stop-color="#101D35"/><stop offset="1" stop-color="#0B172A"/></linearGradient><linearGradient id="rim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FF647F" stop-opacity=".72"/><stop offset=".48" stop-color="#F4F8FF" stop-opacity=".6"/><stop offset="1" stop-color="#FF647F"/></linearGradient></defs>
+<rect x="1.1" y="1.1" width="165.8" height="31.8" rx="8" fill="url(#panel)" stroke="url(#rim)" stroke-width="1.35"/>
+<rect x="2.8" y="3" width="3" height="28" rx="1.5" fill="#FF647F" opacity=".82"/>
+<path d="M9 5.2H151" stroke="#FFFFFF" stroke-opacity=".065" stroke-width=".7"/>
+<circle cx="18" cy="17" r="7.1" fill="#FF647F" fill-opacity=".12" stroke="#FF647F" stroke-opacity=".67" stroke-width=".8"/>
+<g transform="translate(0 0)" fill="none" stroke="#FF647F" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12l6-4 6 4-6 9-6-9zm0 0l6 9 6-9M18 8v13M12 12h12"/><circle cx="12" cy="12" r="1.1" fill="#FF647F" stroke="none"/><circle cx="18" cy="8" r="1.1" fill="#FF647F" stroke="none"/><circle cx="24" cy="12" r="1.1" fill="#FF647F" stroke="none"/></g>
+<text x="29" y="12.4" font-family="Arial,Helvetica,sans-serif" font-size="5.7" font-weight="700" letter-spacing=".62" fill="#FF647F">MATHEMATICAL FOUNDATION</text>
+<text x="29" y="25.2" font-family="Arial,Helvetica,sans-serif" font-size="9.40" font-weight="700" letter-spacing=".02" fill="#F3F6FC">SU(2) THEOREM</text>
+<path d="M151 17h9m-4-4 4 4-4 4" fill="none" stroke="#FF647F" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" opacity=".82"/>
+<circle cx="156" cy="8" r="1" fill="#FF647F" opacity=".75"/>
+</svg>
